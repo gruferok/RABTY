@@ -1,0 +1,6 @@
+{
+  "name": "Чертежи А1 ГОСТ — КП 23.02.04.163-2026",
+  "description": "Векторные чертежи формата А1 под печать по ГОСТ: План цеха (Лист 1) и Трактор К-701 с химотологической картой (Лист 2).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
