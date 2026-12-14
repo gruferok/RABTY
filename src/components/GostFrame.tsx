@@ -14,6 +14,7 @@ export interface Form1TitleBlockProps {
   /** Top-left Y of the 185x55 title block */
   y: number;
   designationSuffix: 'ПЦ' | 'КЭ' | 'КХ';
+  customDesignation?: string;
   titleLines: string[];
   scale?: string;
   sheetNum?: string;
@@ -33,6 +34,7 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
   x,
   y,
   designationSuffix,
+  customDesignation,
   titleLines,
   scale = '',
   sheetNum = '',
@@ -44,7 +46,7 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
   const h = 55;
   const S = GOST_STROKES.thick;
   const t = GOST_STROKES.thin;
-  const designation = formatDesignation(designationSuffix);
+  const designation = customDesignation ?? formatDesignation(designationSuffix);
 
   // Left block columns: 7, 10, 23, 15, 10 (total 65mm)
   const colX = [0, 7, 17, 40, 55, 65];
