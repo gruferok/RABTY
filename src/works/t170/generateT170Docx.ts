@@ -13,7 +13,6 @@ import {
   Table,
   TableCell,
   TableLayoutType,
-  TableOfContents,
   TableRow,
   TextRun,
   VerticalAlign,
@@ -494,13 +493,77 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
   ];
 }
 
-function buildTocPage(): (Paragraph | TableOfContents)[] {
+function buildTocPage(): (Paragraph | Table)[] {
+  const entries: Array<{ label: string; page: string; bold?: boolean }> = [
+    { label: 'ВВЕДЕНИЕ', page: '4', bold: true },
+    { label: '1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', page: '5', bold: true },
+    { label: '1.1 Характеристика объекта ремонта и анализ конструкции узлов трансмиссии', page: '5' },
+    { label: '1.2 Расчёт годовой трудоёмкости и распределение работ по видам', page: '6' },
+    { label: '1.3 Режим работы участка и расчёт фондов времени', page: '7' },
+    { label: '1.4 Расчёт численности работающих на участке', page: '8' },
+    { label: '1.5 Расчёт и подбор основного технологического оборудования', page: '9' },
+    { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', page: '12', bold: true },
+    { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии', page: '12' },
+    { label: '2.2 Расчёт площади участка и обоснование строительных параметров', page: '12' },
+    { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', page: '14', bold: true },
+    { label: '3.1 Назначение, условия работы и характеристика детали', page: '14' },
+    { label: '3.2 Анализ основных дефектов и выбор способов восстановления', page: '15' },
+    { label: '3.3 Маршрутный технологический процесс восстановления', page: '16' },
+    { label: '3.4 Расчёт режимов наплавки, резания и норм времени', page: '17' },
+    { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', page: '19', bold: true },
+    { label: '4.1 Требования безопасности при выполнении ремонтных работ', page: '19' },
+    { label: '4.2 Расчёт искусственного освещения и вентиляции участка', page: '19' },
+    { label: '4.3 Пожарная безопасность и охрана окружающей среды', page: '20' },
+    { label: 'ЗАКЛЮЧЕНИЕ', page: '21', bold: true },
+    { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', page: '22', bold: true },
+  ];
+
+  const rows = entries.map(
+    (item) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: CONTENT_W - 900, type: WidthType.DXA },
+            borders: NO_CELL_BORDERS,
+            children: [
+              new Paragraph({
+                children: [run(item.label, { bold: item.bold, size: SIZE_TABLE })],
+                alignment: AlignmentType.LEFT,
+                spacing: { line: 300, before: 40, after: 40 },
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 900, type: WidthType.DXA },
+            borders: NO_CELL_BORDERS,
+            verticalAlign: VerticalAlign.BOTTOM,
+            children: [
+              new Paragraph({
+                children: [run(item.page, { bold: item.bold, size: SIZE_TABLE })],
+                alignment: AlignmentType.RIGHT,
+                spacing: { line: 300, before: 40, after: 40 },
+              }),
+            ],
+          }),
+        ],
+      }),
+  );
+
   return [
     structuralHeading('СОДЕРЖАНИЕ', false, false),
-    new TableOfContents('Содержание', {
-      hyperlink: true,
-      headingStyleRange: '1-2',
-      beginDirty: true,
+    new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: {
+        top: NO_BORDER,
+        bottom: NO_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: NO_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows,
     }),
   ];
 }
@@ -564,7 +627,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
   const totalRouteT0 = ROLLER_ROUTE.reduce((s, r) => s + r.tMainMin, 0);
   const totalRouteTk = ROLLER_ROUTE.reduce((s, r) => s + r.tPieceCalcMin, 0);
 
-  const mainContent: (Paragraph | Table | TableOfContents)[] = [
+  const mainContent: (Paragraph | Table)[] = [
     ...buildTocPage(),
 
     // ВВЕДЕНИЕ
@@ -1167,9 +1230,6 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     creator: T170_PROJECT.studentFull,
     title: T170_PROJECT.topic,
     description: `Курсовая работа по ГОСТ 7.32-2017: ${T170_PROJECT.topic}`,
-    features: {
-      updateFields: true,
-    },
     styles: {
       default: {
         document: {

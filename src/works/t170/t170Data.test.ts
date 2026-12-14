@@ -12,6 +12,7 @@ import {
   T170_TOTAL_EQUIPMENT_AREA,
   T170_TRANSMISSION_NODES,
 } from './t170Data';
+import { buildT170A1PdfBuffer } from './buildA1Pdf';
 import { buildT170Document } from './generateT170Docx';
 import { buildRollerSketchSvg, buildWorkshopPlanSvg } from './t170Diagrams';
 import { buildSimpleGuideDocx, buildSimpleGuideMarkdown } from './simpleGuideDocx';
@@ -71,4 +72,8 @@ test('Isomorphic SVG diagrams and DOCX binary archive generate cleanly', async (
   assert.ok(guideBuf.byteLength > 5000);
   assert.equal(guideBuf[0], 0x50);
   assert.equal(guideBuf[1], 0x4b);
+
+  const a1Pdf = buildT170A1PdfBuffer();
+  assert.ok(a1Pdf.byteLength > 20000);
+  assert.equal(a1Pdf.subarray(0, 5).toString('ascii'), '%PDF-');
 });

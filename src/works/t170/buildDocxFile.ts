@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Packer } from 'docx';
+import { buildT170A1PdfBuffer } from './buildA1Pdf';
 import { buildT170Document } from './generateT170Docx';
 import { buildSimpleGuideDocx, buildSimpleGuideMarkdown } from './simpleGuideDocx';
 
@@ -24,6 +25,11 @@ async function main() {
   const guideMdPath = path.join(outDir, 'Poyasnenie_prostymi_slovami_T170.md');
   fs.writeFileSync(guideMdPath, guideMd, 'utf-8');
   console.log(`Generated Simple Guide MD: ${guideMdPath}`);
+
+  const a1PdfBuffer = buildT170A1PdfBuffer();
+  const a1PdfPath = path.join(outDir, 'KR_23.02.04.170-2026_T170_A1.pdf');
+  fs.writeFileSync(a1PdfPath, a1PdfBuffer);
+  console.log(`Generated GOST A1 PDF: ${a1PdfPath} (${a1PdfBuffer.byteLength} bytes)`);
 }
 
 main().catch((err) => {

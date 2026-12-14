@@ -105,6 +105,14 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
             <FileText className="w-3.5 h-3.5" aria-hidden="true" />
             Открыть чертёж (А1)
           </button>
+          <a
+            href="/docs/KR_23.02.04.170-2026_T170_A1.pdf"
+            download="KR_23.02.04.170-2026_T170_A1.pdf"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Скачать чертёж PDF (А1)
+          </a>
           <button
             type="button"
             onClick={() => void downloadSimpleGuideDocx()}
