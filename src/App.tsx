@@ -11,37 +11,69 @@ import { CourseworkT170View } from './components/CourseworkT170View';
 import { Sheet1WorkshopPlan } from './components/Sheet1WorkshopPlan';
 import { Sheet2CombinedA1 } from './components/Sheet2CombinedA1';
 import { Sheet3T170A1 } from './components/Sheet3T170A1';
+import { Sheet4Task4V14A3 } from './components/Sheet4Task4V14A3';
+import { Task4V14View } from './components/Task4V14View';
 import { GOST_DIMENSIONS, SHEET_PAPER_BLEED } from './drawings/gostConfig';
-import { downloadPdfA1, downloadSvgA1 } from './utils/exportDrawing';
+import {
+  downloadPdfA1,
+  downloadPdfSheet,
+  downloadSvgSheet,
+  type SheetFormat,
+} from './utils/exportDrawing';
 import { downloadT170Docx } from './works/t170/generateT170Docx';
+import { downloadTask4V14Docx } from './works/task4v14/generateTask4Docx';
 
-type ViewId = 't170-docx' | 't170-a1' | 'sheet1' | 'sheet2';
+type ViewId = 'task4-v14' | 'task4-a3' | 't170-docx' | 't170-a1' | 'sheet1' | 'sheet2';
 
-type SheetId = 'sheet1' | 'sheet2' | 't170-a1';
+type SheetId = 'task4-a3' | 'sheet1' | 'sheet2' | 't170-a1';
 
 const SHEET_META: Record<
   SheetId,
   {
     shortLabel: string;
     fileBase: string;
+    format: SheetFormat;
+    formatLabel: string;
+    dimsLabel: string;
+    gostLabel: string;
   }
 > = {
+  'task4-a3': {
+    shortLabel: 'Задача 4 · Вар. 14 · Вал ступенчатый',
+    fileBase: 'Zadacha_4_Var_14_Val_A3',
+    format: 'A3',
+    formatLabel: 'А3',
+    dimsLabel: 'А3 (420×297 мм)',
+    gostLabel: 'ГОСТ 2.308 / 2.309',
+  },
   sheet1: {
     shortLabel: 'Работа 1 · Лист 1 · План цеха',
     fileBase: 'KP_23.02.04.163-2026_PC_Plan_Ceha_A1',
+    format: 'A1',
+    formatLabel: 'А1',
+    dimsLabel: 'А1 (841×594 мм)',
+    gostLabel: 'ГОСТ 2.303 / 2.304',
   },
   sheet2: {
     shortLabel: 'Работа 1 · Лист 2 · К-701 и Хим. карта',
     fileBase: 'KP_23.02.04.163-2026_KE_KX_A1',
+    format: 'A1',
+    formatLabel: 'А1',
+    dimsLabel: 'А1 (841×594 мм)',
+    gostLabel: 'ГОСТ 2.303 / 2.304',
   },
   't170-a1': {
     shortLabel: 'Работа 2 · КР Т-170 · Участок и опорный каток',
     fileBase: 'KR_23.02.04.170-2026_T170_A1',
+    format: 'A1',
+    formatLabel: 'А1',
+    dimsLabel: 'А1 (841×594 мм)',
+    gostLabel: 'ГОСТ 2.303 / 2.304',
   },
 };
 
 export default function App() {
-  const [activeView, setActiveView] = useState<ViewId>('t170-docx');
+  const [activeView, setActiveView] = useState<ViewId>('task4-v14');
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -52,6 +84,7 @@ export default function App() {
   const sheet1SvgRef = useRef<SVGSVGElement | null>(null);
   const sheet2SvgRef = useRef<SVGSVGElement | null>(null);
   const sheet3SvgRef = useRef<SVGSVGElement | null>(null);
+  const sheet4SvgRef = useRef<SVGSVGElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number }>({
     x: 0,
     y: 0,
@@ -61,8 +94,10 @@ export default function App() {
 
   const [baseScale, setBaseScale] = useState<number>(1);
 
-  const paperW = GOST_DIMENSIONS.A1.width + SHEET_PAPER_BLEED * 2;
-  const paperH = GOST_DIMENSIONS.A1.height + SHEET_PAPER_BLEED * 2;
+  const activeSheetFormat: SheetFormat =
+    activeView === 'task4-a3' ? 'A3' : 'A1';
+  const paperW = GOST_DIMENSIONS[activeSheetFormat].width + SHEET_PAPER_BLEED * 2;
+  const paperH = GOST_DIMENSIONS[activeSheetFormat].height + SHEET_PAPER_BLEED * 2;
 
   const computeBaseScale = useCallback(() => {
     const el = viewportRef.current;
@@ -89,11 +124,12 @@ export default function App() {
   }, []);
 
   const focusStamp = useCallback(() => {
-    setZoom(2.8);
-    const shiftX = -(paperW * baseScale * 2.8) * 0.31;
-    const shiftY = -(paperH * baseScale * 2.8) * 0.34;
+    const targetZoom = activeSheetFormat === 'A3' ? 2.1 : 2.8;
+    setZoom(targetZoom);
+    const shiftX = -(paperW * baseScale * targetZoom) * 0.28;
+    const shiftY = -(paperH * baseScale * targetZoom) * 0.32;
     setPan({ x: shiftX, y: shiftY });
-  }, [baseScale, paperW, paperH]);
+  }, [activeSheetFormat, baseScale, paperW, paperH]);
 
   const handleViewChange = (view: ViewId) => {
     setActiveView(view);
@@ -139,16 +175,35 @@ export default function App() {
     if (activeView === 'sheet1') return sheet1SvgRef.current;
     if (activeView === 'sheet2') return sheet2SvgRef.current;
     if (activeView === 't170-a1') return sheet3SvgRef.current;
+    if (activeView === 'task4-a3') return sheet4SvgRef.current;
     return null;
   };
 
+  const isDocView = activeView === 't170-docx' || activeView === 'task4-v14';
+
   const handleDownloadPdf = async () => {
     const svg = getActiveSvg();
-    if (!svg || activeView === 't170-docx') return;
+    if (!svg || isDocView) return;
+    const meta = SHEET_META[activeView];
     setExportError(null);
     setExporting('pdf');
     try {
-      await downloadPdfA1(svg, `${SHEET_META[activeView].fileBase}.pdf`);
+      await downloadPdfSheet(svg, `${meta.fileBase}.pdf`, meta.format);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Ошибка экспорта PDF');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleDownloadTask4Pdf = async () => {
+    const svg = sheet4SvgRef.current;
+    if (!svg) return;
+    const meta = SHEET_META['task4-a3'];
+    setExportError(null);
+    setExporting('pdf');
+    try {
+      await downloadPdfSheet(svg, `${meta.fileBase}.pdf`, 'A3');
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Ошибка экспорта PDF');
     } finally {
@@ -172,11 +227,12 @@ export default function App() {
 
   const handleDownloadSvg = async () => {
     const svg = getActiveSvg();
-    if (!svg || activeView === 't170-docx') return;
+    if (!svg || isDocView) return;
+    const meta = SHEET_META[activeView];
     setExportError(null);
     setExporting('svg');
     try {
-      await downloadSvgA1(svg, `${SHEET_META[activeView].fileBase}.svg`);
+      await downloadSvgSheet(svg, `${meta.fileBase}.svg`, meta.format);
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Ошибка экспорта SVG');
     } finally {
@@ -188,7 +244,11 @@ export default function App() {
     setExportError(null);
     setExporting('docx');
     try {
-      await downloadT170Docx();
+      if (activeView === 'task4-v14') {
+        await downloadTask4V14Docx(sheet4SvgRef.current);
+      } else {
+        await downloadT170Docx();
+      }
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Ошибка формирования DOCX');
     } finally {
@@ -198,7 +258,8 @@ export default function App() {
 
   const effectiveScale = baseScale * zoom;
   const displayPct = Math.round(zoom * 100);
-  const isSheetView = activeView !== 't170-docx';
+  const isSheetView = !isDocView;
+  const activeSheetMeta = isSheetView ? SHEET_META[activeView as SheetId] : null;
 
   return (
     <div className="min-h-screen h-screen flex flex-col bg-[#e8ecf1] text-slate-900 overflow-hidden select-none">
@@ -219,8 +280,32 @@ export default function App() {
         {/* Zone 2: Single-line navigation across works */}
         <nav
           aria-label="Работы и чертежи"
-          className="flex items-center gap-6 text-sm font-medium overflow-x-auto"
+          className="flex items-center gap-5 text-sm font-medium overflow-x-auto"
         >
+          <button
+            type="button"
+            onClick={() => handleViewChange('task4-v14')}
+            aria-current={activeView === 'task4-v14' ? 'page' : undefined}
+            className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer ${
+              activeView === 'task4-v14'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Задача 4 · Вар. 14
+          </button>
+          <button
+            type="button"
+            onClick={() => handleViewChange('task4-a3')}
+            aria-current={activeView === 'task4-a3' ? 'page' : undefined}
+            className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer ${
+              activeView === 'task4-a3'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Чертёж вала (А3)
+          </button>
           <button
             type="button"
             onClick={() => handleViewChange('t170-docx')}
@@ -273,7 +358,7 @@ export default function App() {
 
         {/* Zone 3: 1 primary action */}
         <div className="flex items-center shrink-0">
-          {activeView === 't170-docx' ? (
+          {isDocView ? (
             <button
               type="button"
               onClick={handleDownloadDocx}
@@ -291,7 +376,9 @@ export default function App() {
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              {exporting === 'pdf' ? 'Формирование PDF...' : 'Скачать PDF (А1)'}
+              {exporting === 'pdf'
+                ? 'Формирование PDF...'
+                : `Скачать PDF (${activeSheetMeta?.formatLabel ?? 'А1'})`}
             </button>
           )}
         </div>
@@ -307,7 +394,14 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      {!isSheetView ? (
+      {activeView === 'task4-v14' ? (
+        <Task4V14View
+          onDownloadDocx={handleDownloadDocx}
+          onDownloadPdfA3={handleDownloadTask4Pdf}
+          onOpenDrawing={() => handleViewChange('task4-a3')}
+          exporting={exporting}
+        />
+      ) : activeView === 't170-docx' ? (
         <CourseworkT170View
           onDownloadDocx={handleDownloadDocx}
           onOpenDrawing={() => handleViewChange('t170-a1')}
@@ -327,19 +421,23 @@ export default function App() {
           }`}
         >
           {/* Subtle unboxed sheet info metadata at top-left of drafting board */}
-          <div className="no-print absolute top-3 left-5 z-10 flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#e8ecf1]/92 backdrop-blur-sm text-xs text-slate-600 pointer-events-none">
-            <span className="font-medium text-slate-800">
-              {SHEET_META[activeView].shortLabel}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">А1 (841×594 мм)</span>
-            <span aria-hidden="true">·</span>
-            <span>ГОСТ 2.303 / 2.304</span>
-          </div>
+          {activeSheetMeta && (
+            <div className="no-print absolute top-3 left-5 z-10 flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#e8ecf1]/92 backdrop-blur-sm text-xs text-slate-600 pointer-events-none">
+              <span className="font-medium text-slate-800">
+                {activeSheetMeta.shortLabel}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">{activeSheetMeta.dimsLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeSheetMeta.gostLabel}</span>
+            </div>
+          )}
 
-          {/* Active A1 Paper Sheet */}
+          {/* Active Paper Sheet */}
           <div
-            className="print-sheet-container bg-white shadow-[0_14px_44px_rgba(15,23,42,0.16)] border border-slate-300/80 origin-center"
+            className={`print-sheet-container ${
+              activeSheetFormat === 'A3' ? 'print-sheet-a3' : ''
+            } bg-white shadow-[0_14px_44px_rgba(15,23,42,0.16)] border border-slate-300/80 origin-center`}
             style={{
               width: `${paperW}px`,
               height: `${paperH}px`,
@@ -349,24 +447,7 @@ export default function App() {
             {activeView === 'sheet1' && <Sheet1WorkshopPlan svgRef={sheet1SvgRef} />}
             {activeView === 'sheet2' && <Sheet2CombinedA1 svgRef={sheet2SvgRef} />}
             {activeView === 't170-a1' && <Sheet3T170A1 svgRef={sheet3SvgRef} />}
-          </div>
-
-          {/* Off-screen mounted Work 1 sheets so "Оба листа PDF" works anytime */}
-          <div
-            aria-hidden="true"
-            className="no-print"
-            style={{
-              position: 'fixed',
-              left: '-20000px',
-              top: 0,
-              width: `${paperW}px`,
-              height: `${paperH}px`,
-              opacity: 0,
-              pointerEvents: 'none',
-            }}
-          >
-            {activeView !== 'sheet1' && <Sheet1WorkshopPlan svgRef={sheet1SvgRef} />}
-            {activeView !== 'sheet2' && <Sheet2CombinedA1 svgRef={sheet2SvgRef} />}
+            {activeView === 'task4-a3' && <Sheet4Task4V14A3 svgRef={sheet4SvgRef} />}
           </div>
 
           {/* Bottom Floating CAD Toolbar */}
@@ -399,7 +480,7 @@ export default function App() {
             <button
               type="button"
               onClick={resetView}
-              aria-label="Вписать лист А1 в экран"
+              aria-label="Вписать лист в экран"
               className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             >
               <Maximize2 className="w-4 h-4" aria-hidden="true" />
@@ -422,7 +503,9 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileCode2 className="w-3.5 h-3.5" aria-hidden="true" />
-              {exporting === 'svg' ? 'SVG...' : 'Скачать SVG (А1)'}
+              {exporting === 'svg'
+                ? 'SVG...'
+                : `Скачать SVG (${activeSheetMeta?.formatLabel ?? 'А1'})`}
             </button>
 
             {(activeView === 'sheet1' || activeView === 'sheet2') && (
@@ -443,11 +526,31 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-              Печать А1
+              {`Печать ${activeSheetMeta?.formatLabel ?? 'А1'}`}
             </button>
           </div>
         </main>
       )}
+
+      {/* Off-screen mounted sheets so exports ("Оба листа PDF", "Скачать PDF (А3)", DOCX preview) work anytime */}
+      <div
+        aria-hidden="true"
+        className="no-print"
+        style={{
+          position: 'fixed',
+          left: '-20000px',
+          top: 0,
+          width: `${GOST_DIMENSIONS.A1.width + SHEET_PAPER_BLEED * 2}px`,
+          height: `${GOST_DIMENSIONS.A1.height + SHEET_PAPER_BLEED * 2}px`,
+          opacity: 0,
+          pointerEvents: 'none',
+        }}
+      >
+        {activeView !== 'sheet1' && <Sheet1WorkshopPlan svgRef={sheet1SvgRef} />}
+        {activeView !== 'sheet2' && <Sheet2CombinedA1 svgRef={sheet2SvgRef} />}
+        {activeView !== 'task4-a3' && <Sheet4Task4V14A3 svgRef={sheet4SvgRef} />}
+      </div>
     </div>
   );
 }
+

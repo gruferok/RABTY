@@ -32,17 +32,21 @@ function triggerDownload(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export async function downloadSvgA1(
+export type SheetFormat = 'A1' | 'A3';
+
+export async function downloadSvgSheet(
   svgElement: SVGSVGElement,
   filename: string,
+  format: SheetFormat = 'A1',
 ): Promise<void> {
   const fontBase64 = await getGostFontBase64();
+  const dim = GOST_DIMENSIONS[format];
   const clone = svgElement.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  clone.setAttribute('width', `${GOST_DIMENSIONS.A1.width}mm`);
-  clone.setAttribute('height', `${GOST_DIMENSIONS.A1.height}mm`);
-  const viewW = GOST_DIMENSIONS.A1.width + SHEET_PAPER_BLEED * 2;
-  const viewH = GOST_DIMENSIONS.A1.height + SHEET_PAPER_BLEED * 2;
+  clone.setAttribute('width', `${dim.width}mm`);
+  clone.setAttribute('height', `${dim.height}mm`);
+  const viewW = dim.width + SHEET_PAPER_BLEED * 2;
+  const viewH = dim.height + SHEET_PAPER_BLEED * 2;
   clone.setAttribute('viewBox', `0 0 ${viewW} ${viewH}`);
 
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -57,12 +61,13 @@ export async function downloadSvgA1(
   triggerDownload(blob, filename);
 }
 
-export async function downloadPdfA1(
+export async function downloadPdfSheet(
   svgElement: SVGSVGElement,
   filename: string,
+  format: SheetFormat = 'A1',
 ): Promise<void> {
   const fontBase64 = await getGostFontBase64();
-  const { width, height } = GOST_DIMENSIONS.A1;
+  const { width, height } = GOST_DIMENSIONS[format];
 
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -85,3 +90,18 @@ export async function downloadPdfA1(
   const pdfBlob = doc.output('blob');
   triggerDownload(pdfBlob, filename);
 }
+
+export async function downloadSvgA1(
+  svgElement: SVGSVGElement,
+  filename: string,
+): Promise<void> {
+  return downloadSvgSheet(svgElement, filename, 'A1');
+}
+
+export async function downloadPdfA1(
+  svgElement: SVGSVGElement,
+  filename: string,
+): Promise<void> {
+  return downloadPdfSheet(svgElement, filename, 'A1');
+}
+
