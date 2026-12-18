@@ -3,11 +3,14 @@ import {
   BorderStyle,
   Document,
   Footer,
+  Header,
   HeadingLevel,
+  HorizontalPositionRelativeFrom,
   ImageRun,
   LineRuleType,
   Packer,
-  PageBreak,
+  PageBorderDisplay,
+  PageBorderOffsetFrom,
   PageNumber,
   Paragraph,
   Table,
@@ -15,7 +18,10 @@ import {
   TableLayoutType,
   TableRow,
   TextRun,
+  TextWrappingType,
+  UnderlineType,
   VerticalAlign,
+  VerticalPositionRelativeFrom,
   WidthType,
 } from 'docx';
 import {
@@ -30,25 +36,50 @@ import {
   T170_TOTAL_EQUIPMENT_AREA,
   T170_TRANSMISSION_NODES,
 } from './t170Data';
-import { buildRollerSketchSvg, buildWorkshopPlanSvg } from './t170Diagrams';
+import { T170_SPEC_GROUPED_ENTRIES } from './t170A1Layout';
+import {
+  buildRollerIllustrationSvg,
+  buildRollerSketchSvg,
+  buildTransmissionNodesSvg,
+  buildWorkshopPlanSvg,
+} from './t170Diagrams';
 
-// ГОСТ 7.32-2017: А4 (210 x 297 мм), поля: левое 30 мм, правое 15 мм, верхнее/нижнее 20 мм
+// А4 (210 x 297 мм) в twips (1 мм = 56.6929 twips)
 const PAGE_W = 11906;
 const PAGE_H = 16838;
-const MARGIN_LEFT = 1701; // 30 мм
-const MARGIN_RIGHT = 850; // 15 мм
-const MARGIN_TOP = 1134; // 20 мм
-const MARGIN_BOTTOM = 1134; // 20 мм
-const CONTENT_W = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT; // 9355 twips (165 мм)
+
+// Секция 3 (рамка ГОСТ 2.104-2006 Форма 2а: левая 20 мм -> текст 26 мм, правая 5 мм -> 10 мм, верх 5 мм -> 12 мм, низ 20 мм штамп -> 27 мм)
+const FRAMED_LEFT = 1474; // 26 мм
+const FRAMED_RIGHT = 567; // 10 мм
+const FRAMED_TOP = 680; // 12 мм
+const FRAMED_BOTTOM = 1531; // 27 мм (выше штампа 5..20 мм от нижнего края)
+const FRAMED_FOOTER = 284; // 5 мм от нижнего края бумаги
+const CONTENT_W = PAGE_W - FRAMED_LEFT - FRAMED_RIGHT; // 9865 twips (~174 мм)
+
+// Титульный лист (двойная рамка ~10 мм) и лист ЗАДАНИЕ (без рамки)
+const TITLE_MARGIN_LR = 1418; // 25 мм
+const TITLE_MARGIN_TB = 1134; // 20 мм
+const TITLE_CONTENT_W = PAGE_W - TITLE_MARGIN_LR * 2; // 9070 twips
+const ASSIGN_MARGIN_L = 1418; // 25 мм
+const ASSIGN_MARGIN_R = 850; // 15 мм
+const ASSIGN_MARGIN_TB = 794; // 14 мм
+const ASSIGN_CONTENT_W = PAGE_W - ASSIGN_MARGIN_L - ASSIGN_MARGIN_R; // 9638 twips
 
 const FONT_NAME = 'Times New Roman';
 const SIZE_BODY = 28; // 14 пт
-const SIZE_TABLE = 24; // 12 пт
+const SIZE_SMALL = 24; // 12 пт
+const SIZE_COMPACT = 22; // 11 пт
 const INDENT_125 = 709; // 1,25 см
 
 const THIN_BORDER = {
   style: BorderStyle.SINGLE,
   size: 4,
+  color: '000000',
+};
+
+const STAMP_BORDER = {
+  style: BorderStyle.SINGLE,
+  size: 8,
   color: '000000',
 };
 
@@ -65,6 +96,13 @@ const CELL_BORDERS = {
   right: THIN_BORDER,
 };
 
+const STAMP_CELL_BORDERS = {
+  top: STAMP_BORDER,
+  bottom: STAMP_BORDER,
+  left: STAMP_BORDER,
+  right: STAMP_BORDER,
+};
+
 const NO_CELL_BORDERS = {
   top: NO_BORDER,
   bottom: NO_BORDER,
@@ -72,9 +110,23 @@ const NO_CELL_BORDERS = {
   right: NO_BORDER,
 };
 
+const BOTTOM_ONLY_BORDERS = {
+  top: NO_BORDER,
+  bottom: THIN_BORDER,
+  left: NO_BORDER,
+  right: NO_BORDER,
+};
+
 function run(
   text: string,
-  opts?: { bold?: boolean; italic?: boolean; size?: number; sub?: boolean; sup?: boolean },
+  opts?: {
+    bold?: boolean;
+    italic?: boolean;
+    size?: number;
+    sub?: boolean;
+    sup?: boolean;
+    underline?: boolean;
+  },
 ): TextRun {
   return new TextRun({
     text,
@@ -85,6 +137,7 @@ function run(
     italics: opts?.italic,
     subScript: opts?.sub,
     superScript: opts?.sup,
+    underline: opts?.underline ? { type: UnderlineType.SINGLE, color: '000000' } : undefined,
   });
 }
 
@@ -126,7 +179,7 @@ function structuralHeading(title: string, pageBreakBefore = true, includeInToc =
       line: 360,
       lineRule: LineRuleType.AUTO,
       before: 0,
-      after: 240,
+      after: 200,
     },
     pageBreakBefore,
     keepNext: true,
@@ -143,14 +196,14 @@ function sectionHeading(num: string, title: string, pageBreakBefore = true): Par
       line: 360,
       lineRule: LineRuleType.AUTO,
       before: 0,
-      after: 200,
+      after: 160,
     },
     pageBreakBefore,
     keepNext: true,
   });
 }
 
-function subHeading(num: string, title: string): Paragraph {
+function subHeading(num: string, title: string, pageBreakBefore = false): Paragraph {
   return new Paragraph({
     children: [run(`${num} ${title}`, { bold: true })],
     heading: HeadingLevel.HEADING_2,
@@ -159,9 +212,10 @@ function subHeading(num: string, title: string): Paragraph {
     spacing: {
       line: 360,
       lineRule: LineRuleType.AUTO,
-      before: 200,
-      after: 120,
+      before: pageBreakBefore ? 0 : 160,
+      after: 100,
     },
+    pageBreakBefore,
     keepNext: true,
   });
 }
@@ -199,7 +253,7 @@ function formulaBlock(formulaRuns: TextRun[], numberLabel: string): Table {
               new Paragraph({
                 children: formulaRuns,
                 alignment: AlignmentType.CENTER,
-                spacing: { line: 300, before: 80, after: 80 },
+                spacing: { line: 280, before: 60, after: 60 },
               }),
             ],
           }),
@@ -211,7 +265,7 @@ function formulaBlock(formulaRuns: TextRun[], numberLabel: string): Table {
               new Paragraph({
                 children: [run(`(${numberLabel})`)],
                 alignment: AlignmentType.RIGHT,
-                spacing: { line: 300, before: 80, after: 80 },
+                spacing: { line: 280, before: 60, after: 60 },
               }),
             ],
           }),
@@ -221,27 +275,27 @@ function formulaBlock(formulaRuns: TextRun[], numberLabel: string): Table {
   });
 }
 
-/** Пояснение символов формулы по ГОСТ 7.32-2017 п. 6.7.1: первая строка начинается с «где» без двоеточия и без абзацного отступа */
 function formulaLegend(lines: string[]): Paragraph[] {
   return lines.map((line, idx) =>
     bodyPara(idx === 0 ? `где ${line}` : `      ${line}`, {
       indent: false,
       align: AlignmentType.LEFT,
-      spaceAfter: idx === lines.length - 1 ? 100 : 0,
+      spaceAfter: idx === lines.length - 1 ? 80 : 0,
     }),
   );
 }
 
-function gostTableCaption(num: number, title: string): Paragraph {
+function gostTableCaption(num: number, title: string, pageBreakBefore = false): Paragraph {
   return new Paragraph({
     children: [run(`Таблица ${num} — ${title}`)],
     alignment: AlignmentType.LEFT,
     spacing: {
       line: 360,
       lineRule: LineRuleType.AUTO,
-      before: 180,
-      after: 80,
+      before: pageBreakBefore ? 0 : 120,
+      after: 60,
     },
+    pageBreakBefore,
     keepNext: true,
   });
 }
@@ -251,7 +305,13 @@ function gostTable(
   rows: (string | number)[][],
   colWidths: number[],
   aligns?: (typeof AlignmentType)[keyof typeof AlignmentType][],
+  opts?: { fontSize?: number; padY?: number; padX?: number },
 ): Table {
+  const fSize = opts?.fontSize ?? SIZE_SMALL;
+  const padY = opts?.padY ?? 45;
+  const padX = opts?.padX ?? 80;
+  const totalW = colWidths.reduce((s, w) => s + w, 0);
+
   const headerRow = new TableRow({
     tableHeader: true,
     cantSplit: true,
@@ -260,12 +320,12 @@ function gostTable(
         width: { size: colWidths[idx], type: WidthType.DXA },
         borders: CELL_BORDERS,
         verticalAlign: VerticalAlign.CENTER,
-        margins: { top: 60, bottom: 60, left: 90, right: 90 },
+        margins: { top: padY, bottom: padY, left: padX, right: padX },
         children: [
           new Paragraph({
-            children: [run(h, { bold: true, size: SIZE_TABLE })],
+            children: [run(h, { bold: true, size: fSize })],
             alignment: AlignmentType.CENTER,
-            spacing: { line: 260, before: 0, after: 0 },
+            spacing: { line: 240, before: 0, after: 0 },
           }),
         ],
       }),
@@ -281,12 +341,12 @@ function gostTable(
             width: { size: colWidths[idx], type: WidthType.DXA },
             borders: CELL_BORDERS,
             verticalAlign: VerticalAlign.CENTER,
-            margins: { top: 50, bottom: 50, left: 90, right: 90 },
+            margins: { top: padY, bottom: padY, left: padX, right: padX },
             children: [
               new Paragraph({
-                children: [run(String(val), { size: SIZE_TABLE })],
+                children: [run(String(val), { size: fSize })],
                 alignment: aligns?.[idx] ?? AlignmentType.LEFT,
-                spacing: { line: 260, before: 0, after: 0 },
+                spacing: { line: 240, before: 0, after: 0 },
               }),
             ],
           }),
@@ -295,56 +355,190 @@ function gostTable(
   );
 
   return new Table({
-    width: { size: CONTENT_W, type: WidthType.DXA },
+    width: { size: totalW, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
     rows: [headerRow, ...dataRows],
   });
 }
 
+/**
+ * Таблица перечня оборудования с разбивкой на отделения (по образцу 0015..0016.pdf)
+ */
+function buildGroupedEquipmentTable(): Table {
+  // Ширина = 9865 twips
+  const colW = [620, 1520, 3985, 680, 1660, 1400];
+  const fSize = 20; // 10 пт — компактно и гарантированно помещается на 1 лист (стр. 10)
+  const pad = { top: 28, bottom: 28, left: 60, right: 60 };
+
+  const headers = ['№ поз.', 'Обозначение', 'Наименование', 'Кол-во', 'Габариты, мм', 'Примечание'];
+  const headerRow = new TableRow({
+    tableHeader: true,
+    cantSplit: true,
+    children: headers.map((h, idx) =>
+      new TableCell({
+        width: { size: colW[idx], type: WidthType.DXA },
+        borders: CELL_BORDERS,
+        verticalAlign: VerticalAlign.CENTER,
+        margins: pad,
+        children: [
+          new Paragraph({
+            children: [run(h, { bold: true, size: fSize })],
+            alignment: AlignmentType.CENTER,
+            spacing: { line: 220, before: 0, after: 0 },
+          }),
+        ],
+      }),
+    ),
+  });
+
+  const bodyRows: TableRow[] = T170_SPEC_GROUPED_ENTRIES.map((entry) => {
+    if (entry.kind === 'group') {
+      return new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            columnSpan: 6,
+            width: { size: CONTENT_W, type: WidthType.DXA },
+            borders: CELL_BORDERS,
+            verticalAlign: VerticalAlign.CENTER,
+            margins: pad,
+            shading: { fill: 'F3F4F6' },
+            children: [
+              new Paragraph({
+                children: [run(entry.title, { bold: true, italic: true, size: fSize })],
+                alignment: AlignmentType.CENTER,
+                spacing: { line: 220, before: 0, after: 0 },
+              }),
+            ],
+          }),
+        ],
+      });
+    }
+
+    const r = entry.row;
+    const vals = [r.pos, r.code, r.name, r.qty, r.dims, r.note];
+    const aligns = [
+      AlignmentType.CENTER,
+      AlignmentType.LEFT,
+      AlignmentType.LEFT,
+      AlignmentType.CENTER,
+      AlignmentType.CENTER,
+      AlignmentType.RIGHT,
+    ];
+    return new TableRow({
+      cantSplit: true,
+      children: vals.map((v, idx) =>
+        new TableCell({
+          width: { size: colW[idx], type: WidthType.DXA },
+          borders: CELL_BORDERS,
+          verticalAlign: VerticalAlign.CENTER,
+          margins: pad,
+          children: [
+            new Paragraph({
+              children: [run(v, { size: fSize })],
+              alignment: aligns[idx],
+              spacing: { line: 220, before: 0, after: 0 },
+            }),
+          ],
+        }),
+      ),
+    });
+  });
+
+  const totalQty = T170_EQUIPMENT.reduce((s, e) => s + e.qty, 0);
+  const totalPower = T170_EQUIPMENT.reduce((s, e) => s + e.powerKw * e.qty, 0);
+  const totalRow = new TableRow({
+    cantSplit: true,
+    children: [
+      '—',
+      '—',
+      'ИТОГО по участку (Sоб = 65,18 м²)',
+      String(totalQty),
+      '288 м²',
+      `${totalPower.toFixed(1).replace('.', ',')} кВт`,
+    ].map((v, idx) =>
+      new TableCell({
+        width: { size: colW[idx], type: WidthType.DXA },
+        borders: CELL_BORDERS,
+        verticalAlign: VerticalAlign.CENTER,
+        margins: pad,
+        children: [
+          new Paragraph({
+            children: [run(v, { bold: true, size: fSize })],
+            alignment:
+              idx === 2
+                ? AlignmentType.LEFT
+                : idx === 5
+                  ? AlignmentType.RIGHT
+                  : AlignmentType.CENTER,
+            spacing: { line: 220, before: 0, after: 0 },
+          }),
+        ],
+      }),
+    ),
+  });
+
+  return new Table({
+    width: { size: CONTENT_W, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    rows: [headerRow, ...bodyRows, totalRow],
+  });
+}
+
+/**
+ * Страница 1 — Титульный лист по образцу IMG_20261218_0001.pdf:
+ * - Двойная рамка страницы (без штампа Форма 2а)
+ * - ГОУ ТО "НМК", ПОЯСНИТЕЛЬНАЯ ЗАПИСКА, Аникеев А., Миняев Г.С., 2026, пустые подписи
+ */
 function buildTitlePage(): (Paragraph | Table)[] {
   return [
     new Paragraph({
-      children: [run('МИНИСТЕРСТВО ОБРАЗОВАНИЯ И НАУКИ', { bold: true, size: SIZE_BODY })],
+      children: [run(T170_PROJECT.ministry, { size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 300, before: 0, after: 60 },
+      spacing: { line: 280, before: 120, after: 60 },
     }),
     new Paragraph({
-      children: [run(`Образовательная организация ${T170_PROJECT.institution}`, { bold: true, size: SIZE_BODY })],
+      children: [run(T170_PROJECT.institutionFull, { bold: true, size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 300, before: 0, after: 80 },
+      spacing: { line: 280, before: 0, after: 1400 },
+    }),
+    new Paragraph({
+      children: [run('ПОЯСНИТЕЛЬНАЯ', { bold: true, size: 42 })],
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 340, before: 200, after: 40 },
+    }),
+    new Paragraph({
+      children: [run('ЗАПИСКА', { bold: true, size: 42 })],
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 340, before: 0, after: 900 },
     }),
     new Paragraph({
       children: [
-        run(
-          `Специальность ${T170_PROJECT.specialtyCode} «${T170_PROJECT.specialtyName}»`,
-          { size: SIZE_TABLE },
-        ),
+        run('к курсовой работе по:  ', { size: SIZE_BODY }),
+        run(T170_PROJECT.disciplineSampleStyle, { size: SIZE_BODY, underline: true }),
       ],
-      alignment: AlignmentType.CENTER,
-      spacing: { line: 300, before: 0, after: 900 },
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 360, before: 0, after: 140 },
     }),
     new Paragraph({
-      children: [run('КУРСОВАЯ РАБОТА', { bold: true, size: 36 })],
-      alignment: AlignmentType.CENTER,
-      spacing: { line: 360, before: 400, after: 120 },
-    }),
-    new Paragraph({
-      children: [run(`по дисциплине «${T170_PROJECT.discipline}»`, { size: SIZE_BODY })],
-      alignment: AlignmentType.CENTER,
-      spacing: { line: 360, before: 0, after: 360 },
-    }),
-    new Paragraph({
-      children: [run(`Тема: «${T170_PROJECT.topic}»`, { bold: true, size: 30 })],
-      alignment: AlignmentType.CENTER,
+      children: [
+        run('на тему:  ', { size: SIZE_BODY }),
+        run(`${T170_PROJECT.topic}.`, { size: SIZE_BODY, underline: true }),
+      ],
+      alignment: AlignmentType.LEFT,
       spacing: { line: 360, before: 0, after: 180 },
     }),
     new Paragraph({
-      children: [run(T170_PROJECT.designation, { size: SIZE_TABLE })],
-      alignment: AlignmentType.CENTER,
-      spacing: { line: 360, before: 0, after: 1400 },
+      children: [
+        run(`студента специальности "${T170_PROJECT.specialtyCode}"       группы ${T170_PROJECT.group}`, {
+          size: SIZE_BODY,
+        }),
+      ],
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 360, before: 0, after: 900 },
     }),
     new Table({
-      width: { size: CONTENT_W, type: WidthType.DXA },
+      width: { size: TITLE_CONTENT_W, type: WidthType.DXA },
       layout: TableLayoutType.FIXED,
       borders: {
         top: NO_BORDER,
@@ -358,50 +552,38 @@ function buildTitlePage(): (Paragraph | Table)[] {
         new TableRow({
           children: [
             new TableCell({
-              width: { size: 4355, type: WidthType.DXA },
+              width: { size: 3200, type: WidthType.DXA },
               borders: NO_CELL_BORDERS,
               children: [new Paragraph({ children: [] })],
             }),
             new TableCell({
-              width: { size: 5000, type: WidthType.DXA },
+              width: { size: 5870, type: WidthType.DXA },
               borders: NO_CELL_BORDERS,
               children: [
                 bodyPara(
                   [
-                    run('Выполнил: студент гр. '),
-                    run(T170_PROJECT.group, { bold: true }),
+                    run('Выполнил        _________________  (   '),
+                    run(T170_PROJECT.studentShort),
+                    run('   )'),
                   ],
-                  { indent: false, align: AlignmentType.LEFT, line: 320 },
+                  { indent: false, align: AlignmentType.LEFT, line: 340, spaceAfter: 160 },
                 ),
                 bodyPara(
                   [
-                    run('_________________ '),
-                    run(T170_PROJECT.studentFull),
-                  ],
-                  { indent: false, align: AlignmentType.LEFT, line: 320, spaceAfter: 200 },
-                ),
-                bodyPara([run('Проверил: преподаватель')], {
-                  indent: false,
-                  align: AlignmentType.LEFT,
-                  line: 320,
-                }),
-                bodyPara(
-                  [
-                    run('_________________ '),
+                    run('Консультант     _________________  (   '),
                     run(T170_PROJECT.reviewerShort),
+                    run('  )'),
                   ],
-                  { indent: false, align: AlignmentType.LEFT, line: 320, spaceAfter: 200 },
+                  { indent: false, align: AlignmentType.LEFT, line: 340, spaceAfter: 160 },
                 ),
-                bodyPara([run('Дата защиты: «___» __________ 2026 г.')], {
-                  indent: false,
-                  align: AlignmentType.LEFT,
-                  line: 320,
-                }),
-                bodyPara([run('Оценка: _____________________________')], {
-                  indent: false,
-                  align: AlignmentType.LEFT,
-                  line: 320,
-                }),
+                bodyPara(
+                  [
+                    run('Проверил         _________________  (   '),
+                    run(T170_PROJECT.reviewerShort),
+                    run('  )'),
+                  ],
+                  { indent: false, align: AlignmentType.LEFT, line: 340 },
+                ),
               ],
             }),
           ],
@@ -409,90 +591,206 @@ function buildTitlePage(): (Paragraph | Table)[] {
       ],
     }),
     new Paragraph({
-      children: [run(`${T170_PROJECT.year} г.`)],
+      children: [run(T170_PROJECT.year, { bold: true, size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 300, before: 1500, after: 0 },
+      spacing: { line: 280, before: 2200, after: 0 },
     }),
   ];
 }
 
+/**
+ * Страница 2 — Бланк «ЗАДАНИЕ» по образцу IMG_20261218_0002.pdf (без рамки)
+ */
 function buildAssignmentPage(): (Paragraph | Table)[] {
+  const fullUnderlineRow = (text: string) =>
+    new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
+          borders: BOTTOM_ONLY_BORDERS,
+          margins: { top: 20, bottom: 20, left: 40, right: 40 },
+          children: [
+            new Paragraph({
+              children: [run(text, { size: SIZE_SMALL })],
+              alignment: AlignmentType.LEFT,
+              spacing: { line: 250, before: 0, after: 0 },
+            }),
+          ],
+        }),
+      ],
+    });
+
   return [
     new Paragraph({
-      children: [new PageBreak()],
+      children: [run(T170_PROJECT.institutionTitleCase, { bold: true, size: SIZE_BODY })],
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 280, before: 0, after: 80 },
     }),
     new Paragraph({
-      children: [run('ЗАДАНИЕ НА КУРСОВУЮ РАБОТУ', { bold: true, size: SIZE_BODY })],
+      children: [run('ЗАДАНИЕ', { bold: true, size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 360, before: 0, after: 240 },
+      spacing: { line: 280, before: 0, after: 140 },
     }),
-    bodyPara(
-      [
-        run('Студенту группы '),
-        run(`${T170_PROJECT.institution} ${T170_PROJECT.group} `, { bold: true }),
-        run(T170_PROJECT.studentFull, { bold: true }),
+    new Paragraph({
+      children: [
+        run('Для курсового проектирования ', { size: SIZE_SMALL }),
+        run(T170_PROJECT.discipline, { size: SIZE_SMALL, underline: true }),
       ],
-      { indent: false, align: AlignmentType.LEFT, spaceAfter: 120 },
-    ),
-    bodyPara(
-      [
-        run('1 Тема курсовой работы: ', { bold: true }),
-        run(`«${T170_PROJECT.topic}».`),
-      ],
-      { indent: false, align: AlignmentType.LEFT, spaceAfter: 120 },
-    ),
-    bodyPara([run('2 Исходные данные к проекту:', { bold: true })], {
-      indent: false,
-      align: AlignmentType.LEFT,
-      spaceAfter: 60,
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 280, before: 0, after: 100 },
     }),
-    bodyPara(
-      `– годовая производственная программа: Nг = ${T170_PROJECT.annualProgram} комплектов узлов трансмиссии трактора Т-170;`,
-      { indent: true, align: AlignmentType.LEFT },
-    ),
-    bodyPara(
-      `– удельная трудоёмкость восстановления одного комплекта узлов трансмиссии трактора: tудельн = ${T170_PROJECT.unitLabor} чел.-ч;`,
-      { indent: true, align: AlignmentType.LEFT },
-    ),
-    bodyPara(
-      `– деталь для разработки технологического процесса восстановления: ${T170_PROJECT.partName.toLowerCase()} (обозначение ${T170_PROJECT.partNumber}, материал ${T170_PROJECT.partMaterial}).`,
-      { indent: true, align: AlignmentType.LEFT, spaceAfter: 160 },
-    ),
-    bodyPara([run('3 Содержание расчётно-пояснительной записки:', { bold: true })], {
-      indent: false,
-      align: AlignmentType.LEFT,
-      spaceAfter: 60,
-    }),
-    bulletItem('Введение (назначение объекта ремонта, цель и задачи проектирования).'),
-    bulletItem('Раздел 1. Технологический расчёт участка (анализ конструкции узлов трансмиссии Т-170, расчёт годовой трудоёмкости и распределение по видам работ, расчёт фондов времени, численности работающих и количества технологического оборудования).'),
-    bulletItem('Раздел 2. Организация производства и планировка участка (схема технологического процесса, расчёт производственной площади и компоновка участка).'),
-    bulletItem('Раздел 3. Технологический процесс восстановления детали «Опорный каток гусеничного движителя» (условия работы, дефектация, маршрут восстановления, расчёт режимов наплавки, резания и норм времени).'),
-    bulletItem('Раздел 4. Охрана труда, промышленная и экологическая безопасность (расчёт освещения, вентиляции, требования безопасности и экологии).'),
-    bulletItem('Заключение и список использованных источников.'),
-    bodyPara([run('4 Графическая часть:', { bold: true })], {
-      indent: false,
-      align: AlignmentType.LEFT,
-      spaceBefore: 160,
-      spaceAfter: 60,
-    }),
-    bulletItem('Лист 1 (формат А1): Планировка участка по ремонту узлов трансмиссии трактора Т-170 (М 1:50) и ремонтный чертёж детали «Опорный каток гусеничного движителя» (М 1:1).'),
-    bodyPara(
-      [
-        run('Руководитель работы: ', { bold: true }),
-        run(`${T170_PROJECT.reviewerShort}   Подпись: ______________`),
+    new Paragraph({
+      children: [
+        run('студента ', { size: SIZE_SMALL }),
+        run('____4____', { size: SIZE_SMALL, underline: true }),
+        run(' курса ', { size: SIZE_SMALL }),
+        run(`_______${T170_PROJECT.group}_______`, { size: SIZE_SMALL, underline: true }),
+        run(' группы', { size: SIZE_SMALL }),
       ],
-      { indent: false, align: AlignmentType.LEFT, spaceBefore: 360, spaceAfter: 120 },
-    ),
-    bodyPara(
-      [
-        run('Задание принял к исполнению: ', { bold: true }),
-        run(`${T170_PROJECT.studentShort}   Подпись: ______________`),
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 280, before: 0, after: 60 },
+    }),
+    new Paragraph({
+      children: [run(T170_PROJECT.studentDative, { size: SIZE_BODY, underline: true })],
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 260, before: 0, after: 0 },
+    }),
+    new Paragraph({
+      children: [run('(фамилия, имя, отчество)', { size: 18 })],
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 220, before: 0, after: 100 },
+    }),
+    new Paragraph({
+      children: [
+        run('Тема проекта ', { size: SIZE_SMALL }),
+        run(T170_PROJECT.topic, { size: SIZE_SMALL, underline: true }),
       ],
-      { indent: false, align: AlignmentType.LEFT },
-    ),
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 280, before: 0, after: 120 },
+    }),
+    new Paragraph({
+      children: [run('Данные по проекту', { bold: true, size: SIZE_SMALL })],
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 260, before: 0, after: 60 },
+    }),
+    new Table({
+      width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: {
+        top: NO_BORDER,
+        bottom: THIN_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: THIN_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows: [
+        fullUnderlineRow('Курсовой проект должен быть выполнен в следующем объеме:'),
+        fullUnderlineRow('1  Пояснительная записка – 25 – 40 листов машинописного текста'),
+        fullUnderlineRow('2  Графическая часть – 2 листа А1'),
+        fullUnderlineRow(
+          `3  Годовая производственная программа – ${T170_PROJECT.annualProgram} комплектов; удельная трудоёмкость – ${T170_PROJECT.unitLabor} чел.-ч; деталь – опорный каток гусеничного движителя (${T170_PROJECT.partNumber}).`,
+        ),
+        fullUnderlineRow('Курсовой проект выполняется в следующем объеме:'),
+        fullUnderlineRow(
+          '1. Пояснительная записка и расчетная часть проекта. Организационная часть. Краткое описание узла и его основных неисправностей. Определение трудоемкости ремонта. Состав участка. Расчёт годовых фондов времени рабочих и оборудования.',
+        ),
+        fullUnderlineRow(
+          'Расчёт общей площади участка. Техника безопасности, противопожарные мероприятия и охрана окружающей среды.',
+        ),
+        fullUnderlineRow('2. Технологическая часть. Разработка технологического процесса ремонта детали.'),
+      ],
+    }),
+    new Paragraph({
+      children: [run('1. Графическая часть проекта', { bold: true, size: SIZE_SMALL })],
+      alignment: AlignmentType.LEFT,
+      spacing: { line: 280, before: 140, after: 60 },
+    }),
+    new Table({
+      width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: {
+        top: NO_BORDER,
+        bottom: THIN_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: THIN_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows: [
+        fullUnderlineRow('1. Лист № 1  А1 – План участка с расстановкой оборудования и экспликацией.'),
+        fullUnderlineRow(
+          `2. Лист № 2  А1 – Ремонтный чертёж детали. Разработка маршрута восстановления – ${T170_PROJECT.partName.toLowerCase()} ${T170_PROJECT.partNumber}.`,
+        ),
+      ],
+    }),
+    new Table({
+      width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: {
+        top: NO_BORDER,
+        bottom: NO_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: NO_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({
+              width: { size: 4300, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
+              margins: { top: 260, bottom: 0, left: 0, right: 80 },
+              children: [
+                new Paragraph({
+                  children: [
+                    run('Дата выдачи     ', { size: SIZE_SMALL }),
+                    run(T170_PROJECT.issueDate, { size: SIZE_SMALL, underline: true }),
+                  ],
+                  spacing: { line: 280, before: 0, after: 80 },
+                }),
+                new Paragraph({
+                  children: [
+                    run('Срок окончания  ', { size: SIZE_SMALL }),
+                    run(T170_PROJECT.dueDate, { size: SIZE_SMALL, underline: true }),
+                  ],
+                  spacing: { line: 280, before: 0, after: 0 },
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: ASSIGN_CONTENT_W - 4300, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
+              margins: { top: 260, bottom: 0, left: 80, right: 0 },
+              children: [
+                new Paragraph({
+                  children: [run('Преподаватель-руководитель', { size: SIZE_SMALL })],
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { line: 280, before: 0, after: 80 },
+                }),
+                new Paragraph({
+                  children: [
+                    run('проекта  _________________  ', { size: SIZE_SMALL }),
+                    run(T170_PROJECT.reviewerAssignment, { size: SIZE_SMALL, underline: true }),
+                  ],
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { line: 280, before: 0, after: 0 },
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
   ];
 }
 
+/**
+ * Страница 3 — Содержание (точные номера страниц синхронизированы с явными разрывами секции 3)
+ */
 function buildTocPage(): (Paragraph | Table)[] {
   const entries: Array<{ label: string; page: string; bold?: boolean }> = [
     { label: 'ВВЕДЕНИЕ', page: '4', bold: true },
@@ -502,20 +800,20 @@ function buildTocPage(): (Paragraph | Table)[] {
     { label: '1.3 Режим работы участка и расчёт фондов времени', page: '7' },
     { label: '1.4 Расчёт численности работающих на участке', page: '8' },
     { label: '1.5 Расчёт и подбор основного технологического оборудования', page: '9' },
-    { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', page: '12', bold: true },
-    { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии', page: '12' },
+    { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', page: '11', bold: true },
+    { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии', page: '11' },
     { label: '2.2 Расчёт площади участка и обоснование строительных параметров', page: '12' },
-    { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', page: '14', bold: true },
-    { label: '3.1 Назначение, условия работы и характеристика детали', page: '14' },
+    { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', page: '13', bold: true },
+    { label: '3.1 Назначение, условия работы и характеристика детали', page: '13' },
     { label: '3.2 Анализ основных дефектов и выбор способов восстановления', page: '15' },
     { label: '3.3 Маршрутный технологический процесс восстановления', page: '16' },
     { label: '3.4 Расчёт режимов наплавки, резания и норм времени', page: '17' },
     { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', page: '19', bold: true },
     { label: '4.1 Требования безопасности при выполнении ремонтных работ', page: '19' },
-    { label: '4.2 Расчёт искусственного освещения и вентиляции участка', page: '19' },
-    { label: '4.3 Пожарная безопасность и охрана окружающей среды', page: '20' },
-    { label: 'ЗАКЛЮЧЕНИЕ', page: '21', bold: true },
-    { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', page: '22', bold: true },
+    { label: '4.2 Расчёт искусственного освещения и вентиляции участка', page: '20' },
+    { label: '4.3 Пожарная безопасность и охрана окружающей среды', page: '21' },
+    { label: 'ЗАКЛЮЧЕНИЕ', page: '22', bold: true },
+    { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', page: '23', bold: true },
   ];
 
   const rows = entries.map(
@@ -524,25 +822,25 @@ function buildTocPage(): (Paragraph | Table)[] {
         cantSplit: true,
         children: [
           new TableCell({
-            width: { size: CONTENT_W - 900, type: WidthType.DXA },
+            width: { size: CONTENT_W - 850, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
             children: [
               new Paragraph({
-                children: [run(item.label, { bold: item.bold, size: SIZE_TABLE })],
+                children: [run(item.label, { bold: item.bold, size: SIZE_SMALL })],
                 alignment: AlignmentType.LEFT,
-                spacing: { line: 300, before: 40, after: 40 },
+                spacing: { line: 280, before: 35, after: 35 },
               }),
             ],
           }),
           new TableCell({
-            width: { size: 900, type: WidthType.DXA },
+            width: { size: 850, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
             verticalAlign: VerticalAlign.BOTTOM,
             children: [
               new Paragraph({
-                children: [run(item.page, { bold: item.bold, size: SIZE_TABLE })],
+                children: [run(item.page, { bold: item.bold, size: SIZE_SMALL })],
                 alignment: AlignmentType.RIGHT,
-                spacing: { line: 300, before: 40, after: 40 },
+                spacing: { line: 280, before: 35, after: 35 },
               }),
             ],
           }),
@@ -551,7 +849,7 @@ function buildTocPage(): (Paragraph | Table)[] {
   );
 
   return [
-    structuralHeading('СОДЕРЖАНИЕ', false, false),
+    structuralHeading('Содержание', false, false),
     new Table({
       width: { size: CONTENT_W, type: WidthType.DXA },
       layout: TableLayoutType.FIXED,
@@ -568,9 +866,202 @@ function buildTocPage(): (Paragraph | Table)[] {
   ];
 }
 
+/**
+ * Верхний колонтитул Секции 3: внешняя рамка по ГОСТ 2.104-2006 (20 мм слева, 5 мм сверху/справа)
+ * от y = 5 мм до y = 277 мм (стыкуется с Формой 2а высотой 15 мм в нижнем колонтитуле).
+ */
+export function buildGostOuterFrameSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="794" height="1123">
+  <rect x="20" y="5" width="185" height="272" fill="none" stroke="#000000" stroke-width="0.6" />
+</svg>`;
+}
+
+function buildGostFrameHeader(gostFramePng?: Uint8Array): Header {
+  const frameSvg = buildGostOuterFrameSvg();
+  const frameImage = gostFramePng
+    ? new ImageRun({
+        type: 'png',
+        data: gostFramePng,
+        transformation: { width: 794, height: 1123 },
+        altText: { name: 'gost-frame', title: 'Рамка ГОСТ', description: 'Рамка ГОСТ 2.104-2006' },
+        floating: {
+          behindDocument: true,
+          allowOverlap: true,
+          horizontalPosition: {
+            relative: HorizontalPositionRelativeFrom.PAGE,
+            offset: 0,
+          },
+          verticalPosition: {
+            relative: VerticalPositionRelativeFrom.PAGE,
+            offset: 0,
+          },
+          wrap: { type: TextWrappingType.NONE },
+        },
+      })
+    : new ImageRun({
+        type: 'svg',
+        data: new TextEncoder().encode(frameSvg),
+        fallback: { type: 'png', data: FALLBACK_1PX_PNG },
+        transformation: { width: 794, height: 1123 },
+        altText: { name: 'gost-frame', title: 'Рамка ГОСТ', description: 'Рамка ГОСТ 2.104-2006' },
+        floating: {
+          behindDocument: true,
+          allowOverlap: true,
+          horizontalPosition: {
+            relative: HorizontalPositionRelativeFrom.PAGE,
+            offset: 0,
+          },
+          verticalPosition: {
+            relative: VerticalPositionRelativeFrom.PAGE,
+            offset: 0,
+          },
+          wrap: { type: TextWrappingType.NONE },
+        },
+      });
+
+  return new Header({
+    children: [
+      new Paragraph({
+        children: [frameImage],
+        spacing: { before: 0, after: 0, line: 240 },
+      }),
+    ],
+  });
+}
+
+/**
+ * Нижний колонтитул Секции 3: основная надпись по ГОСТ 2.104-2006 Форма 2а (185 × 15 мм)
+ * Ширина 10489 twips, сдвиг -340 twips от FRAMED_LEFT (1474) -> начинается строго на 20 мм слева и заканчивается на 5 мм справа.
+ */
+function buildForm2aFooter(): Footer {
+  const colWidths = [397, 567, 1304, 850, 567, 6123, 681]; // сумма = 10489 twips (185 мм)
+  const rowHeight = { value: 284, rule: 'exact' as const }; // 5 мм * 3 = 15 мм
+  const pad0 = { top: 10, bottom: 10, left: 20, right: 20 };
+
+  const blankCell = (colIdx: number) =>
+    new TableCell({
+      width: { size: colWidths[colIdx], type: WidthType.DXA },
+      borders: STAMP_CELL_BORDERS,
+      margins: pad0,
+      children: [new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 200 } })],
+    });
+
+  const labelCell = (colIdx: number, text: string) =>
+    new TableCell({
+      width: { size: colWidths[colIdx], type: WidthType.DXA },
+      borders: STAMP_CELL_BORDERS,
+      verticalAlign: VerticalAlign.CENTER,
+      margins: pad0,
+      children: [
+        new Paragraph({
+          children: [run(text, { italic: true, size: 17 })],
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 0, after: 0, line: 200 },
+        }),
+      ],
+    });
+
+  const stampTable = new Table({
+    width: { size: 10489, type: WidthType.DXA },
+    indent: { size: -340, type: WidthType.DXA }, // 1474 - 340 = 1134 twips (20 мм)
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        height: rowHeight,
+        children: [
+          blankCell(0),
+          blankCell(1),
+          blankCell(2),
+          blankCell(3),
+          blankCell(4),
+          new TableCell({
+            rowSpan: 3,
+            width: { size: colWidths[5], type: WidthType.DXA },
+            borders: STAMP_CELL_BORDERS,
+            verticalAlign: VerticalAlign.CENTER,
+            margins: pad0,
+            children: [
+              new Paragraph({
+                children: [run(T170_PROJECT.designation, { italic: true, size: 28 })],
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0, line: 240 },
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: colWidths[6], type: WidthType.DXA },
+            borders: STAMP_CELL_BORDERS,
+            verticalAlign: VerticalAlign.CENTER,
+            margins: pad0,
+            children: [
+              new Paragraph({
+                children: [run('Лист', { italic: true, size: 17 })],
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0, line: 200 },
+              }),
+            ],
+          }),
+        ],
+      }),
+      new TableRow({
+        cantSplit: true,
+        height: rowHeight,
+        children: [
+          blankCell(0),
+          blankCell(1),
+          blankCell(2),
+          blankCell(3),
+          blankCell(4),
+          new TableCell({
+            rowSpan: 2,
+            width: { size: colWidths[6], type: WidthType.DXA },
+            borders: STAMP_CELL_BORDERS,
+            verticalAlign: VerticalAlign.CENTER,
+            margins: pad0,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0, line: 220 },
+                children: [
+                  new TextRun({
+                    children: [PageNumber.CURRENT],
+                    font: FONT_NAME,
+                    size: 22,
+                    italics: true,
+                    color: '000000',
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+      new TableRow({
+        cantSplit: true,
+        height: rowHeight,
+        children: [
+          labelCell(0, 'Изм.'),
+          labelCell(1, 'Лист'),
+          labelCell(2, '№ докум.'),
+          labelCell(3, 'Подп.'),
+          labelCell(4, 'Дата'),
+        ],
+      }),
+    ],
+  });
+
+  return new Footer({
+    children: [stampTable],
+  });
+}
+
 export interface DiagramImagesInput {
   workshopPlanPng?: Uint8Array;
   rollerSketchPng?: Uint8Array;
+  rollerIllustrationPng?: Uint8Array;
+  transmissionNodesPng?: Uint8Array;
+  gostFramePng?: Uint8Array;
 }
 
 const FALLBACK_1PX_PNG = Uint8Array.from([
@@ -586,6 +1077,7 @@ function makeDiagramParagraph(
   widthPx: number,
   heightPx: number,
   name: string,
+  pageBreakBefore = false,
 ): Paragraph {
   const imageRun = pngBytes
     ? new ImageRun({
@@ -605,7 +1097,8 @@ function makeDiagramParagraph(
   return new Paragraph({
     children: [imageRun],
     alignment: AlignmentType.CENTER,
-    spacing: { line: 240, before: 160, after: 80 },
+    spacing: { line: 240, before: pageBreakBefore ? 0 : 120, after: 60 },
+    pageBreakBefore,
     keepNext: true,
   });
 }
@@ -614,12 +1107,14 @@ function figureCaption(num: number, title: string): Paragraph {
   return new Paragraph({
     children: [run(`Рисунок ${num} — ${title}`, { size: SIZE_BODY })],
     alignment: AlignmentType.CENTER,
-    spacing: { line: 300, before: 0, after: 180 },
+    spacing: { line: 280, before: 0, after: 140 },
   });
 }
 
 export function buildT170Document(diagrams?: DiagramImagesInput): Document {
+  const transmissionSvg = buildTransmissionNodesSvg();
   const workshopSvg = buildWorkshopPlanSvg();
+  const rollerIllustrationSvg = buildRollerIllustrationSvg();
   const rollerSvg = buildRollerSketchSvg();
 
   const totalEquipQty = T170_EQUIPMENT.reduce((s, e) => s + e.qty, 0);
@@ -628,9 +1123,10 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
   const totalRouteTk = ROLLER_ROUTE.reduce((s, r) => s + r.tPieceCalcMin, 0);
 
   const mainContent: (Paragraph | Table)[] = [
+    // Страница 3 — Содержание
     ...buildTocPage(),
 
-    // ВВЕДЕНИЕ
+    // Страница 4 — ВВЕДЕНИЕ
     structuralHeading('ВВЕДЕНИЕ', true),
     bodyPara(
       'Эффективная эксплуатация тяжёлых промышленных и сельскохозяйственных гусеничных тракторов класса тяги 10 тонн, к которым относится трактор Т-170 производства Челябинского тракторного завода, невозможна без своевременного технического обслуживания и качественного ремонта их агрегатов. Трансмиссия трактора Т-170 работает в условиях высоких динамических и ударных нагрузок, запылённости и перепадов температур, что приводит к интенсивному изнашиванию фрикционных пар, зубчатых зацеплений, подшипниковых узлов и корпусных деталей.',
@@ -645,7 +1141,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       'Для достижения поставленной цели в работе решаются следующие задачи: анализ конструкции и характерных дефектов узлов трансмиссии трактора Т-170; расчёт годового объёма работ, фондов времени, численности персонала и технологического оборудования; разработка планировки участка с применением грузоподъёмных средств; проектирование технологического процесса восстановления опорного катка с расчётом режимов обработки и технического нормирования; обоснование мероприятий по охране труда и экологической безопасности.',
     ),
 
-    // РАЗДЕЛ 1
+    // Страница 5 — РАЗДЕЛ 1 и 1.1
     sectionHeading('1', 'ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', true),
 
     subHeading('1.1', 'Характеристика объекта ремонта и анализ конструкции узлов трансмиссии'),
@@ -653,7 +1149,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       'Трактор Т-170 оснащается механической ступенчатой трансмиссией, передающей крутящий момент от дизельного двигателя Д-160 (мощностью 125 кВт / 170 л.с.) к ведущим звёздочкам гусеничного движителя. В комплект узлов трансмиссии, поступающих на проектируемый участок, входят: главная муфта сцепления, карданная передача, восьмискоростная коробка передач, задний мост с бортовыми фрикционами и тормозами, а также левый и правый двухступенчатые бортовые редукторы.',
     ),
     bodyPara(
-      'Анализ ремонтного фонда показывает, что наибольшую трудоёмкость при ремонте имеют коробка передач (34 % от общей трудоёмкости комплекта) и задний мост с бортовыми фрикционами (24 %). Характеристика основных узлов и их типовые неисправности приведены в таблице 1.',
+      'Анализ ремонтного фонда показывает, что наибольшую трудоёмкость при ремонте имеют коробка передач (34 % от общей трудоёмкости комплекта) и задний мост с бортовыми фрикционами (24 %). Кинематическая схема расположения основных узлов приведена на рисунке 1, а их конструктивные особенности и типовые неисправности — в таблице 1.',
     ),
     gostTableCaption(1, 'Состав комплекта узлов трансмиссии трактора Т-170 и характерные дефекты'),
     gostTable(
@@ -665,9 +1161,21 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         n.typicalDefects,
         n.laborSharePct,
       ]),
-      [650, 2000, 2400, 3205, 1100],
+      [620, 2100, 2500, 3545, 1100],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER],
+      { fontSize: SIZE_COMPACT, padY: 36 },
     ),
+
+    // Страница 6 — Рисунок 1 + 1.2
+    makeDiagramParagraph(
+      diagrams?.transmissionNodesPng,
+      transmissionSvg,
+      560,
+      235,
+      'Кинематическая схема узлов трансмиссии трактора Т-170',
+      true,
+    ),
+    figureCaption(1, 'Схема расположения основных узлов трансмиссии трактора Т-170'),
 
     subHeading('1.2', 'Расчёт годовой трудоёмкости и распределение работ по видам'),
     bodyPara(
@@ -689,9 +1197,6 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       'Nг — годовая производственная программа ремонта узлов трансмиссии, компл.;',
       'tуд — удельная трудоёмкость восстановления одного комплекта, чел.-ч.',
     ]),
-    bodyPara(
-      'Годовая трудоёмкость распределяется по технологическим видам работ в соответствии с нормативами для специализированных агрегатно-ремонтных участков гусеничных тракторов. Результаты расчёта сведены в таблицу 2.',
-    ),
     gostTableCaption(2, 'Распределение годовой трудоёмкости участка по видам работ'),
     gostTable(
       ['№ п/п', 'Наименование вида работ', 'Доля работ, %', 'Годовая трудоёмкость, чел.-ч', 'Закреплённое отделение / пост'],
@@ -705,11 +1210,13 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         ]),
         ['—', 'ИТОГО по участку', 100, '35 000', 'Участок ремонта трансмиссии Т-170'],
       ],
-      [700, 3255, 1100, 1800, 2500],
+      [700, 3565, 1100, 1800, 2700],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.RIGHT, AlignmentType.LEFT],
+      { fontSize: SIZE_COMPACT, padY: 36 },
     ),
 
-    subHeading('1.3', 'Режим работы участка и расчёт фондов времени'),
+    // Страница 7 — 1.3
+    subHeading('1.3', 'Режим работы участка и расчёт фондов времени', true),
     bodyPara(
       `На проектируемом участке принимается пятидневная рабочая неделя с работой в ${T170_TIME_FUNDS.shiftsCount} смену продолжительностью tсм = ${T170_TIME_FUNDS.shiftHours} ч. По производственному календарю на ${T170_PROJECT.year} год при ${T170_TIME_FUNDS.calendarDays} календарных днях и ${T170_TIME_FUNDS.weekendsAndHolidays} выходных и праздничных днях число рабочих дней составляет Dр = ${T170_TIME_FUNDS.workingDays} дн., в том числе ${T170_TIME_FUNDS.preHolidayHoursReduced} предпраздничных дня с сокращением смены на 1 ч.`,
     ),
@@ -778,7 +1285,8 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       `ηоб — коэффициент использования оборудования по времени (ηоб = ${T170_TIME_FUNDS.equipmentUtilizationFactor}).`,
     ]),
 
-    subHeading('1.4', 'Расчёт численности работающих на участке'),
+    // Страница 8 — 1.4
+    subHeading('1.4', 'Расчёт численности работающих на участке', true),
     bodyPara(
       'Явочная и списочная численность основных производственных рабочих определяются исходя из годовой трудоёмкости работ, фондов времени и коэффициента перевыполнения норм выработки:',
     ),
@@ -815,9 +1323,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       ],
       '1.6',
     ),
-    ...formulaLegend([
-      'Fд.р — действительный годовой фонд времени рабочего, ч.',
-    ]),
+    ...formulaLegend(['Fд.р — действительный годовой фонд времени рабочего, ч.']),
     bodyPara(
       'Численность вспомогательных рабочих (стропальщик-транспортировщик, наладчик-электрик) принимается в размере 10 % от списочного состава основных рабочих: Rвсп = 20 · 0,10 = 2 чел. Численность ИТР и служащих (мастер участка, технолог-нормировщик) составляет 2 чел. Общая численность персонала участка — 24 человека. Распределение штата приведено в таблице 3.',
     ),
@@ -834,11 +1340,13 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         ]),
         ['ИТОГО', 'Всего работающих на участке', '—', 21, 24],
       ],
-      [2200, 3555, 900, 1350, 1350],
+      [2300, 3965, 900, 1350, 1350],
       [AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.CENTER],
+      { fontSize: SIZE_COMPACT, padY: 36 },
     ),
 
-    subHeading('1.5', 'Расчёт и подбор основного технологического оборудования'),
+    // Страница 9 — 1.5 расчёт
+    subHeading('1.5', 'Расчёт и подбор основного технологического оборудования', true),
     bodyPara(
       'Расчётное количество основного оборудования и рабочих постов определяется отношением годовой трудоёмкости соответствующего вида работ к действительному годовому фонду времени оборудования:',
     ),
@@ -867,43 +1375,13 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     bulletItem('Посты дефектации (T = 3500 чел.-ч): n = 3500 / (1854 · 1,05) = 1,80 → принимаем 2 стола дефектации ОР-13507 и магнитопорошковый дефектоскоп МД-12ПЭ.'),
     bulletItem('Станочное и наплавочное оборудование (T = 11 900 чел.-ч): n = 11 900 / (1854 · 1,05) = 6,11 → принимаем 7 единиц основного металлорежущего и наплавочного оборудования (2 токарных станка 16К20, 1 фрезерный 6Р12, 1 круглошлифовальный 3У131, 1 сверлильный 2Н135, 2 наплавочные установки УД-209) и установку закалки ТВЧ ВЧГ-60/0.44.'),
     bulletItem('Испытательно-обкаточные стенды (T = 5600 чел.-ч): n = 5600 / (1854 · 1,05) = 2,88 → принимаем 3 стенда (2 стенда обкатки КП и БР КИ-5278 и 1 стенд регулировки муфт сцепления КИ-4810).'),
-    bodyPara('Полная спецификация технологического и подъёмно-транспортного оборудования приведена в таблице 4.'),
-    gostTableCaption(4, 'Ведомость технологического и подъёмно-транспортного оборудования участка'),
-    gostTable(
-      ['Поз.', 'Наименование оборудования', 'Модель', 'Кол-во', 'Габариты, мм', 'Общая S, м²', 'Мощн., кВт'],
-      [
-        ...T170_EQUIPMENT.map((e) => [
-          e.pos,
-          e.name,
-          e.model,
-          e.qty,
-          e.dimsMm,
-          e.totalAreaM2.toFixed(2),
-          (e.powerKw * e.qty).toFixed(1),
-        ]),
-        [
-          '—',
-          'ИТОГО по участку',
-          '—',
-          totalEquipQty,
-          '—',
-          T170_TOTAL_EQUIPMENT_AREA.toFixed(2),
-          totalEquipPower.toFixed(1),
-        ],
-      ],
-      [600, 3155, 1300, 750, 1350, 1100, 1100],
-      [
-        AlignmentType.CENTER,
-        AlignmentType.LEFT,
-        AlignmentType.LEFT,
-        AlignmentType.CENTER,
-        AlignmentType.CENTER,
-        AlignmentType.RIGHT,
-        AlignmentType.RIGHT,
-      ],
-    ),
+    bodyPara('Полная спецификация технологического и подъёмно-транспортного оборудования с разбивкой по отделениям участка приведена в таблице 4.'),
 
-    // РАЗДЕЛ 2
+    // Страница 10 — Таблица 4 (с группировкой по отделениям по образцу 0015..0016.pdf)
+    gostTableCaption(4, 'Перечень оборудования участка (по отделениям)', true),
+    buildGroupedEquipmentTable(),
+
+    // Страница 11 — РАЗДЕЛ 2 и 2.1
     sectionHeading('2', 'ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', true),
 
     subHeading('2.1', 'Схема технологического процесса ремонта узлов трансмиссии'),
@@ -918,7 +1396,8 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     bulletItem('Узловая и общая сборка муфт сцепления, коробок передач, задних мостов и бортовых редукторов с контролем зазоров и натягов.'),
     bulletItem('Стендовая обкатка под нагрузкой и приёмочный контроль на стендах КИ-5278 и КИ-4810 (проверка шума, нагрева, герметичности уплотнений и лёгкости переключения передач), окраска в камере КО-1600 и передача на склад готовых агрегатов.'),
 
-    subHeading('2.2', 'Расчёт площади участка и обоснование строительных параметров'),
+    // Страница 12 — 2.2 + Рисунок 2
+    subHeading('2.2', 'Расчёт площади участка и обоснование строительных параметров', true),
     bodyPara(
       `Суммарная площадь в плане, занимаемая оборудованием и верстаками по таблице 4, составляет Fоб = ${T170_TOTAL_EQUIPMENT_AREA.toFixed(2)} м². Ориентировочная производственная площадь участка рассчитывается по формуле:`,
     ),
@@ -939,7 +1418,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       'Kп — нормативный коэффициент плотности расстановки оборудования (Kп = 3,5…4,5; принят Kп = 3,8).',
     ]),
     bodyPara(
-      'С учётом стандартной строительной сетки колонн производственных зданий (шаг колонн 6 м, пролёт 12 м) принимается помещение размером 24 × 12 м, что обеспечивает фактическую площадь Fприн = 288 м² (фактический коэффициент использования площади Kп.факт = 288 / 65,18 = 4,42, что находится в пределах нормы 3,5…4,5). Высота помещения до низа несущих конструкций ферм — 6,0 м. Полы — бетонные с упрочнённым маслобензостойким топпингом. Моечно-разборочное и сварочно-наплавочное отделения выгорожены лёгкими перегородками с противопожарными проёмами.',
+      'С учётом стандартной строительной сетки колонн производственных зданий (шаг колонн 6 м, пролёт 12 м) принимается помещение размером 24 × 12 м, что обеспечивает фактическую площадь Fприн = 288 м² (фактический коэффициент использования площади Kп.факт = 288 / 65,18 = 4,42, что находится в пределах нормы 3,5…4,5). Высота помещения до низа несущих конструкций ферм — 6,0 м.',
     ),
     makeDiagramParagraph(
       diagrams?.workshopPlanPng,
@@ -948,9 +1427,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       330,
       'Планировка участка по ремонту узлов трансмиссии трактора Т-170',
     ),
-    figureCaption(1, 'Планировка участка по ремонту узлов трансмиссии трактора Т-170 (24 × 12 м)'),
+    figureCaption(2, 'Планировка участка по ремонту узлов трансмиссии трактора Т-170 (24 × 12 м)'),
 
-    // РАЗДЕЛ 3
+    // Страница 13 — РАЗДЕЛ 3 и 3.1 + Рисунок 3 (общий вид детали по образцу 0006.pdf)
     sectionHeading('3', 'ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', true),
 
     subHeading('3.1', 'Назначение, условия работы и характеристика детали'),
@@ -958,20 +1437,35 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       `Опорный каток гусеничного движителя (обозначение ${T170_PROJECT.partNumber}) воспринимает массу трактора Т-170 и передаёт её через гусеничную цепь на грунт, обеспечивая плавное перекатывание остова машины. В процессе эксплуатации каток испытывает высокие удельные контактные давления, ударные нагрузки от неровностей пути, а также интенсивный абразивный износ в среде грунта, песка и влаги.`,
     ),
     bodyPara(
-      `Деталь представляет собой фасонную стальную отливку-тело вращения с двубортным ободом и ступицей с посадочными гнёздами под конические роликовые подшипники. Материал детали — ${T170_PROJECT.partMaterial}, масса катка — ${T170_PROJECT.partMassKg} кг. Рабочая поверхность катания обода диаметром Ø210h11 мм подвергается поверхностной закалке ТВЧ на глубину 4…6 мм до твёрдости 45…52 HRC. Эскиз детали с указанием дефектных поверхностей показан на рисунке 2.`,
+      `Деталь представляет собой фасонную стальную отливку-тело вращения с двубортным ободом и ступицей с посадочными гнёздами под конические роликовые подшипники. Материал детали — ${T170_PROJECT.partMaterial}, масса катка — ${T170_PROJECT.partMassKg} кг. Рабочая поверхность катания обода диаметром Ø210h11 мм подвергается поверхностной закалке ТВЧ до твёрдости 45…52 HRC. Общий вид детали и расположение восстанавливаемых элементов показаны на рисунке 3.`,
     ),
+    makeDiagramParagraph(
+      diagrams?.rollerIllustrationPng,
+      rollerIllustrationSvg,
+      560,
+      235,
+      'Общий вид детали Опорный каток 50-21-147СП',
+    ),
+    figureCaption(3, 'Общий вид и основные конструктивные элементы опорного катка 50-21-147СП'),
+
+    // Страница 14 — Рисунок 4 (ремонтный эскиз) + вводная к дефектации
     makeDiagramParagraph(
       diagrams?.rollerSketchPng,
       rollerSvg,
       560,
       320,
       'Ремонтный эскиз опорного катка гусеничного движителя',
+      true,
     ),
-    figureCaption(2, 'Ремонтный эскиз детали «Опорный каток гусеничного движителя» (50-21-147СП)'),
-
-    subHeading('3.2', 'Анализ основных дефектов и выбор способов восстановления'),
+    figureCaption(4, 'Ремонтный чертёж (эскиз) опорного катка 50-21-147СП с указанием дефектов 1…5'),
     bodyPara(
-      'На основании статистических данных ремонтного производства и технических требований на дефектацию тракторов Т-170 составлена карта дефектации и выбора рациональных способов восстановления опорного катка (таблица 5). Отбраковка по неустранимым дефектам (сквозные трещины ступицы или обода, откол реборд более 25 % окружности) выполняется при магнитопорошковом контроле на операции 010.',
+      'При поступлении опорного катка в капитальный ремонт основным лимитирующим дефектом является радиальный износ беговой дорожки обода Ø210h11 и боковой износ направляющих реборд (размер 98^{+0,87} мм) в результате абразивного трения о звенья гусеничной цепи. Сопутствующими дефектами выступают износ посадочных гнёзд подшипников Ø130H7, срыв резьбы крепёжных отверстий крышки М12-6H и забоины конической фаски под торцовое уплотнение.',
+    ),
+
+    // Страница 15 — 3.2 + Таблица 5
+    subHeading('3.2', 'Анализ основных дефектов и выбор способов восстановления', true),
+    bodyPara(
+      'На основании технических требований на дефектацию тракторов Т-170 составлена карта дефектации и выбора рациональных способов восстановления опорного катка (таблица 5). Отбраковка по неустранимым дефектам (сквозные трещины ступицы или обода, откол реборд более 25 % окружности) выполняется при магнитопорошковом контроле на операции 010.',
     ),
     gostTableCaption(5, 'Дефектация и способы восстановления детали «Опорный каток гусеничного движителя»'),
     gostTable(
@@ -984,11 +1478,13 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         d.controlMethod,
         d.restorationMethod,
       ]),
-      [650, 2000, 1250, 1250, 1500, 2705],
+      [620, 2100, 1250, 1250, 1600, 3045],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT],
+      { fontSize: SIZE_COMPACT, padY: 36 },
     ),
 
-    subHeading('3.3', 'Маршрутный технологический процесс восстановления'),
+    // Страница 16 — 3.3 + Таблица 6
+    subHeading('3.3', 'Маршрутный технологический процесс восстановления', true),
     bodyPara(
       'Выбор технологического маршрута обеспечивает минимальную себестоимость восстановления при полном восстановлении ресурса катка до уровня нового изделия (85–100 % доремонтного ресурса). Последовательность операций, применяемое оборудование, технологическая оснастка и расчётные нормы времени представлены в таблице 6.',
     ),
@@ -1013,11 +1509,13 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
           totalRouteTk.toFixed(1),
         ],
       ],
-      [700, 2555, 2000, 2300, 850, 950],
+      [680, 2800, 2100, 2505, 840, 940],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT],
+      { fontSize: 20, padY: 30 },
     ),
 
-    subHeading('3.4', 'Расчёт режимов наплавки, резания и норм времени'),
+    // Страница 17 — 3.4 часть 1 (Операция 020)
+    subHeading('3.4', 'Расчёт режимов наплавки, резания и норм времени', true),
     bodyPara(
       'Выполним подробный расчёт режимов и нормирование для двух ведущих операций восстановления: автоматической наплавки обода (оп. 020) и чистовой токарной обработки поверхности катания (оп. 025).',
     ),
@@ -1060,21 +1558,21 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       '3.2',
     ),
     ...formulaLegend([
-      'Lн — длина наплавляемого участка обода, мм;',
-      'i — число проходов наплавки;',
-      'nвр — частота вращения детали, об/мин;',
-      'Sн — шаг наплавки, мм/об;',
+      'Lн — длина наплавляемого участка обода, мм; i — число проходов наплавки;',
+      'nвр — частота вращения детали, об/мин; Sн — шаг наплавки, мм/об;',
       'Tреб — основное время наплавки внутренних торцов реборд, мин.',
     ]),
     bodyPara(
-      'При вспомогательном времени (установка на вращатель, засыпка флюса, зачистка шлаковой корки) tвсп = 3,4 мин и времени обслуживания и отдыха 11 % (Kобс = 1,11) штучно-калькуляционное время составляет Tшт.к = (22,0 + 3,4) · 1,11 = 28,2 мин.',
+      'При вспомогательном времени tвсп = 3,4 мин и времени обслуживания 11 % (Kобс = 1,11) штучно-калькуляционное время составляет Tшт.к = (22,0 + 3,4) · 1,11 = 28,2 мин.',
     ),
+
+    // Страница 18 — 3.4 часть 2 (Операция 025)
     bodyPara(
       '2) Операция 025 — Токарная чистовая обработка наплавленного обода до размера Ø210h11 мм и подрезка внутренних торцов реборд до ширины 98^{+0,87} мм на станке 16К20 резцами с пластинами Т15К6.',
-      { indent: true },
+      { indent: true, pageBreakBefore: true },
     ),
     bodyPara(
-      'Глубина резания t = 1,5 мм (снятие припуска 3,0 мм на диаметр). Подача S = 0,35 мм/об. Расчётная скорость резания по справочнику технолога-машиностроителя с учётом повышенной твёрдости наплавленного металла Нп-30ХГСА (поправочный коэффициент Kv = 0,56):',
+      'Глубина резания t = 1,5 мм (снятие припуска 3,0 мм на диаметр). Подача S = 0,35 мм/об. Расчётная скорость резания с учётом повышенной твёрдости наплавленного металла Нп-30ХГСА (поправочный коэффициент Kv = 0,56):',
     ),
     formulaBlock(
       [
@@ -1100,8 +1598,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     ),
     ...formulaLegend([
       'Cv, m, x, y — коэффициент и показатели степени для твёрдого сплава Т15К6 (Cv = 340, m = 0,20, x = 0,15, y = 0,35);',
-      'T — период стойкости резца (T = 60 мин);',
-      't — глубина резания, мм; S — подача, мм/об;',
+      'T — период стойкости резца (T = 60 мин); t — глубина резания, мм; S — подача, мм/об;',
       'Kv — общий поправочный коэффициент на твёрдость наплавленной стали (Kv = 0,56).',
     ]),
     bodyPara('Расчётная частота вращения шпинделя для диаметра D = 213 мм:'),
@@ -1116,10 +1613,10 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       'D — наружный диаметр обрабатываемой поверхности до прохода, мм.',
     ]),
     bodyPara(
-      'По паспортным данным станка 16К20 принимаем ближайшее меньшее стандартное значение nст = 160 об/мин. Фактическая скорость резания составит vф = (3,14 · 213 · 160) / 1000 = 107,0 м/мин. При длине рабочего хода Lрх = 104 мм за два прохода по ободу (3,7 мин) и подрезке реборд (4,1 мин) основное время равно T0 = 3,7 + 4,1 = 7,8 мин. С учётом вспомогательного времени установки на разжимную оправку (tвсп = 2,9 мин) и обслуживания 11 % штучно-калькуляционное время составляет Tшт.к = (7,8 + 2,9) · 1,11 = 11,9 мин.',
+      'По паспортным данным станка 16К20 принимаем ближайшее меньшее стандартное значение nст = 160 об/мин. Фактическая скорость резания составит vф = (3,14 · 213 · 160) / 1000 = 107,0 м/мин. При длине рабочего хода Lрх = 104 мм за два прохода по ободу (3,7 мин) и подрезке реборд (4,1 мин) основное время равно T0 = 7,8 мин. С учётом вспомогательного времени установки на разжимную оправку (tвсп = 2,9 мин) и обслуживания 11 % штучно-калькуляционное время составляет Tшт.к = (7,8 + 2,9) · 1,11 = 11,9 мин.',
     ),
 
-    // РАЗДЕЛ 4
+    // Страница 19 — РАЗДЕЛ 4 и 4.1
     sectionHeading('4', 'ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', true),
 
     subHeading('4.1', 'Требования безопасности при выполнении ремонтных работ'),
@@ -1129,9 +1626,10 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     bulletItem('Все станки (16К20, 6Р12, 3У131, 2Н135) оснащаются защитными экранами зоны резания, блокировками кожухов и локальным светодиодным освещением напряжением 24 В.'),
     bulletItem('Наплавочные установки УД-209 и индукционная установка закалки ТВЧ ВЧГ-60/0.44 вынесены в изолированное помещение с экранированием дуги, диэлектрическими ковриками и контуром защитного заземления сопротивлением не более 4 Ом.'),
     bulletItem('Транспортирование агрегатов массой свыше 20 кг (КПП — 480 кг, бортовые редукторы — 260 кг) выполняется исключительно электрической кран-балкой Q = 2,0 т с применением сертифицированных стропов и траверс.'),
-    bulletItem('Стенд обкатки КИ-5278 оборудуется защитным кожухом соединительных муфт и кнопками аварийного останова.'),
+    bulletItem('Стенд обкатки КИ-5278 оборудуется защитным кожухом соединительных муфт, шумопоглощающими экранами и кнопками аварийного останова.'),
 
-    subHeading('4.2', 'Расчёт искусственного освещения и вентиляции участка'),
+    // Страница 20 — 4.2
+    subHeading('4.2', 'Расчёт искусственного освещения и вентиляции участка', true),
     bodyPara(
       'Согласно СП 52.13330.2016 для слесарно-механических и сборочных работ средней точности нормируемая освещённость на уровне рабочих поверхностей составляет Eн = 300 лк. Требуемое количество светодиодных светильников типа ДСП-01-100-001 (световой поток одного светильника Φл = 10 000 лм, мощность 100 Вт) при площади участка S = 288 м² рассчитывается методом коэффициента использования светового потока:',
     ),
@@ -1150,12 +1648,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       '4.1',
     ),
     ...formulaLegend([
-      'Eн — нормируемая освещённость (Eн = 300 лк);',
-      'S — площадь помещения (S = 288 м²);',
-      'Kз — коэффициент запаса (Kз = 1,4);',
-      'Z — коэффициент неравномерности освещения (Z = 1,15);',
-      'Φл — световой поток одного светильника (Φл = 10 000 лм);',
-      'ηи — коэффициент использования светового потока (ηи = 0,62).',
+      'Eн — нормируемая освещённость (300 лк); S — площадь помещения (288 м²);',
+      'Kз — коэффициент запаса (1,4); Z — коэффициент неравномерности (1,15);',
+      'Φл — световой поток светильника (10 000 лм); ηи — коэффициент использования (0,62).',
     ]),
     bodyPara(
       'При установке 24 светильников фактическая освещённость на рабочих местах составит Eф = (24 · 10 000 · 0,62) / (288 · 1,4 · 1,15) = 321 лк, что превышает норму 300 лк. Суммарная мощность освещения — 2,4 кВт.',
@@ -1172,31 +1667,31 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       '4.2',
     ),
     ...formulaLegend([
-      'V — строительный объём производственного помещения, м³;',
-      'Kкр — нормируемая кратность воздухообмена, ч⁻¹.',
+      'V — строительный объём производственного помещения, м³; Kкр — нормируемая кратность воздухообмена, ч⁻¹.',
     ]),
-    bodyPara(
-      'Кроме общеобменной вентиляции, над камерой мойки АМ-275, наплавочными постами УД-209 и окрасочной камерой КО-1600 предусмотрены местные вытяжные зонты производительностью по 1500 м³/ч каждый с очисткой воздуха через циклоны и гидрофильтры.',
-    ),
 
-    subHeading('4.3', 'Пожарная безопасность и охрана окружающей среды'),
+    // Страница 21 — 4.3
+    subHeading('4.3', 'Пожарная безопасность и охрана окружающей среды', true),
     bodyPara(
       'По взрывопожарной и пожарной опасности проектируемый участок относится к категории В (наличие смазочных масел, моющих составов и окрасочной камеры). Помещение оснащается автоматической пожарной сигнализацией, двумя пожарными кранами, порошковыми и углекислотными огнетушителями (ОП-5 и ОУ-5) из расчёта не менее одного огнетушителя на каждые 50 м² площади, а также ящиками с песком и кошмой у сварочного поста.',
+    ),
+    bodyPara(
+      'Над камерой мойки АМ-275, наплавочными постами УД-209 и окрасочной камерой КО-1600 предусмотрены местные вытяжные зонты производительностью по 1500 м³/ч каждый с очисткой удаляемого воздуха через циклоны и гидрофильтры.',
     ),
     bodyPara(
       'Экологическая безопасность участка обеспечивается замкнутым оборотным циклом водоснабжения моечной машины АМ-275 с нефтемаслоотделителем и отстойником шлама. Отработанные трансмиссионные масла собираются в герметичную тару и передаются на регенерацию специализированным организациям. Металлическая стружка от станочных операций складируется в закрытые контейнеры по маркам стали для последующей переплавки.',
     ),
 
-    // ЗАКЛЮЧЕНИЕ
+    // Страница 22 — ЗАКЛЮЧЕНИЕ
     structuralHeading('ЗАКЛЮЧЕНИЕ', true),
     bodyPara(
       'В ходе выполнения курсовой работы разработан проект специализированного участка по ремонту узлов трансмиссии трактора Т-170 на годовую производственную программу Nг = 500 комплектов при удельной трудоёмкости восстановления tуд = 70 чел.-ч.',
     ),
     bodyPara(
-      `Определён годовой объём работ участка в размере 35 000 чел.-ч, выполнено его распределение по технологическим видам работ и рассчитаны фонды времени рабочих и оборудования (Fд.р = 1740 ч, Fд.о = 1854 ч). Рассчитана численность персонала (17 явочных и 20 списочных основных рабочих, всего 24 работающих с учётом вспомогательных рабочих и ИТР) и подобрано ${T170_EQUIPMENT.length} позиций (${totalEquipQty} единиц) технологического и подъёмно-транспортного оборудования.`,
+      `Определён годовой объём работ участка в размере 35 000 чел.-ч, выполнено его распределение по технологическим видам работ и рассчитаны фонды времени рабочих и оборудования (Fд.р = 1740 ч, Fд.о = 1854 ч). Рассчитана численность персонала (17 явочных и 20 списочных основных рабочих, всего 24 работающих) и подобрано ${T170_EQUIPMENT.length} позиций (${totalEquipQty} единиц) оборудования.`,
     ),
     bodyPara(
-      `Спроектирована планировка участка площадью 288 м² в пролёте 24 × 12 м с подвесной кран-балкой грузоподъёмностью 2,0 т, обеспечивающая поточное перемещение узлов трансмиссии. Разработан маршрутный технологический процесс восстановления детали «Опорный каток гусеничного движителя» (50-21-147СП), предусматривающий восстановление изношенных поверхностей катания автоматической наплавкой под флюсом АН-348А, чистовую токарную обработку и закалку ТВЧ до твёрдости 45…52 HRC с суммарным штучно-калькуляционным временем восстановления одной детали ${totalRouteTk.toFixed(1)} мин. Технико-экономические показатели проекта сведены в таблицу 7.`,
+      `Спроектирована планировка участка площадью 288 м² в пролёте 24 × 12 м с подвесной кран-балкой Q = 2,0 т. Разработан технологический процесс восстановления детали «Опорный каток гусеничного движителя» (50-21-147СП) с суммарным штучно-калькуляционным временем ${totalRouteTk.toFixed(1)} мин. Технико-экономические показатели проекта сведены в таблицу 7.`,
     ),
     gostTableCaption(7, 'Основные технико-экономические показатели проектируемого участка'),
     gostTable(
@@ -1211,25 +1706,34 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         ['Суммарная установленная мощность технологического оборудования', 'кВт', totalEquipPower.toFixed(1)],
         ['Штучно-калькуляционное время восстановления опорного катка', 'мин', totalRouteTk.toFixed(1)],
       ],
-      [5755, 1800, 1800],
+      [6265, 1800, 1800],
       [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.RIGHT],
+      { fontSize: SIZE_COMPACT, padY: 36 },
     ),
 
-    // СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ
+    // Страница 23 — СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ
     structuralHeading('СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', true),
     ...T170_REFERENCES.map((ref, idx) =>
       bodyPara(`${idx + 1}. ${ref}`, {
         indent: true,
         align: AlignmentType.JUSTIFIED,
-        spaceAfter: 80,
+        spaceAfter: 70,
+        line: 320,
       }),
     ),
   ];
 
+  const doubleBorder = {
+    style: BorderStyle.DOUBLE,
+    size: 6,
+    space: 28,
+    color: '000000',
+  };
+
   return new Document({
-    creator: T170_PROJECT.studentFull,
+    creator: T170_PROJECT.studentShort,
     title: T170_PROJECT.topic,
-    description: `Курсовая работа по ГОСТ 7.32-2017: ${T170_PROJECT.topic}`,
+    description: `Курсовая работа ${T170_PROJECT.designation}: ${T170_PROJECT.topic}`,
     styles: {
       default: {
         document: {
@@ -1259,72 +1763,71 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
           },
         },
       },
-      paragraphStyles: [
-        {
-          id: 'TOC1',
-          name: 'TOC 1',
-          basedOn: 'Normal',
-          run: { font: FONT_NAME, size: SIZE_BODY, bold: true, color: '000000' },
-          paragraph: { spacing: { line: 360, before: 60, after: 40 } },
-        },
-        {
-          id: 'TOC2',
-          name: 'TOC 2',
-          basedOn: 'Normal',
-          run: { font: FONT_NAME, size: SIZE_BODY, color: '000000' },
-          paragraph: {
-            indent: { left: 400 },
-            spacing: { line: 360, before: 20, after: 20 },
-          },
-        },
-      ],
     },
     sections: [
+      // Секция 1: Страница 1 — Титульный лист с двойной рамкой без нижнего штампа
       {
         properties: {
           page: {
             size: { width: PAGE_W, height: PAGE_H },
             margin: {
-              top: MARGIN_TOP,
-              bottom: MARGIN_BOTTOM,
-              left: MARGIN_LEFT,
-              right: MARGIN_RIGHT,
+              top: TITLE_MARGIN_TB,
+              bottom: TITLE_MARGIN_TB,
+              left: TITLE_MARGIN_LR,
+              right: TITLE_MARGIN_LR,
+            },
+            borders: {
+              pageBorders: {
+                display: PageBorderDisplay.ALL_PAGES,
+                offsetFrom: PageBorderOffsetFrom.PAGE,
+              },
+              pageBorderTop: doubleBorder,
+              pageBorderBottom: doubleBorder,
+              pageBorderLeft: doubleBorder,
+              pageBorderRight: doubleBorder,
             },
           },
         },
-        children: [...buildTitlePage(), ...buildAssignmentPage()],
+        children: buildTitlePage(),
       },
+      // Секция 2: Страница 2 — ЗАДАНИЕ без рамки и без нижнего штампа
       {
         properties: {
           page: {
             size: { width: PAGE_W, height: PAGE_H },
             margin: {
-              top: MARGIN_TOP,
-              bottom: MARGIN_BOTTOM,
-              left: MARGIN_LEFT,
-              right: MARGIN_RIGHT,
+              top: ASSIGN_MARGIN_TB,
+              bottom: ASSIGN_MARGIN_TB,
+              left: ASSIGN_MARGIN_L,
+              right: ASSIGN_MARGIN_R,
+            },
+          },
+        },
+        children: buildAssignmentPage(),
+      },
+      // Секция 3: Страницы 3..23 — Содержание и Основная часть в рамке ГОСТ 2.104-2006 Форма 2а
+      {
+        properties: {
+          page: {
+            size: { width: PAGE_W, height: PAGE_H },
+            margin: {
+              top: FRAMED_TOP,
+              bottom: FRAMED_BOTTOM,
+              left: FRAMED_LEFT,
+              right: FRAMED_RIGHT,
+              header: 0,
+              footer: FRAMED_FOOTER,
             },
             pageNumbers: {
               start: 3,
             },
           },
         },
+        headers: {
+          default: buildGostFrameHeader(diagrams?.gostFramePng),
+        },
         footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    children: [PageNumber.CURRENT],
-                    font: FONT_NAME,
-                    size: SIZE_TABLE,
-                    color: '000000',
-                  }),
-                ],
-              }),
-            ],
-          }),
+          default: buildForm2aFooter(),
         },
         children: mainContent,
       },
@@ -1332,7 +1835,12 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
   });
 }
 
-async function svgToPngBytes(svgString: string, widthPx: number, heightPx: number): Promise<Uint8Array> {
+async function svgToPngBytes(
+  svgString: string,
+  widthPx: number,
+  heightPx: number,
+  transparent = false,
+): Promise<Uint8Array> {
   if (typeof document !== 'undefined' && 'fonts' in document) {
     await document.fonts.ready;
   }
@@ -1350,8 +1858,10 @@ async function svgToPngBytes(svgString: string, widthPx: number, heightPx: numbe
     canvas.height = heightPx;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D недоступен');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, widthPx, heightPx);
+    if (!transparent) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, widthPx, heightPx);
+    }
     ctx.drawImage(img, 0, 0, widthPx, heightPx);
     const pngBlob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
@@ -1364,16 +1874,31 @@ async function svgToPngBytes(svgString: string, widthPx: number, heightPx: numbe
 }
 
 export async function downloadT170Docx(): Promise<void> {
-  const [workshopPlanPng, rollerSketchPng] = await Promise.all([
+  const [
+    workshopPlanPng,
+    rollerSketchPng,
+    rollerIllustrationPng,
+    transmissionNodesPng,
+    gostFramePng,
+  ] = await Promise.all([
     svgToPngBytes(buildWorkshopPlanSvg(), 1760, 1000),
     svgToPngBytes(buildRollerSketchSvg(), 1680, 960),
+    svgToPngBytes(buildRollerIllustrationSvg(), 1640, 680),
+    svgToPngBytes(buildTransmissionNodesSvg(), 1720, 720),
+    svgToPngBytes(buildGostOuterFrameSvg(), 1240, 1754, true),
   ]);
-  const doc = buildT170Document({ workshopPlanPng, rollerSketchPng });
+  const doc = buildT170Document({
+    workshopPlanPng,
+    rollerSketchPng,
+    rollerIllustrationPng,
+    transmissionNodesPng,
+    gostFramePng,
+  });
   const blob = await Packer.toBlob(doc);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'KR_23.02.04_T170_Transmissiya_Anikeev_2026.docx';
+  a.download = 'KR_23.02.04.1370-26_T170_Anikeev_2026.docx';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

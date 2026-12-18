@@ -11,6 +11,7 @@ import { CourseworkT170View } from './components/CourseworkT170View';
 import { Sheet1WorkshopPlan } from './components/Sheet1WorkshopPlan';
 import { Sheet2CombinedA1 } from './components/Sheet2CombinedA1';
 import { Sheet3T170A1 } from './components/Sheet3T170A1';
+import { Sheet3T170RollerA1 } from './components/Sheet3T170RollerA1';
 import { Sheet4Task4V14A3 } from './components/Sheet4Task4V14A3';
 import { Task4V14View } from './components/Task4V14View';
 import { GOST_DIMENSIONS, SHEET_PAPER_BLEED } from './drawings/gostConfig';
@@ -23,9 +24,16 @@ import {
 import { downloadT170Docx } from './works/t170/generateT170Docx';
 import { downloadTask4V14Docx } from './works/task4v14/generateTask4Docx';
 
-type ViewId = 'task4-v14' | 'task4-a3' | 't170-docx' | 't170-a1' | 'sheet1' | 'sheet2';
+type ViewId =
+  | 'task4-v14'
+  | 'task4-a3'
+  | 't170-docx'
+  | 't170-a1'
+  | 't170-a1-roller'
+  | 'sheet1'
+  | 'sheet2';
 
-type SheetId = 'task4-a3' | 'sheet1' | 'sheet2' | 't170-a1';
+type SheetId = 'task4-a3' | 'sheet1' | 'sheet2' | 't170-a1' | 't170-a1-roller';
 
 const SHEET_META: Record<
   SheetId,
@@ -63,8 +71,16 @@ const SHEET_META: Record<
     gostLabel: 'ГОСТ 2.303 / 2.304',
   },
   't170-a1': {
-    shortLabel: 'Работа 2 · КР Т-170 · Участок и опорный каток',
-    fileBase: 'KR_23.02.04.170-2026_T170_A1',
+    shortLabel: 'Работа 2 · КР Т-170 · Лист 1 · План участка (М 1:50)',
+    fileBase: 'KR_23.02.04.1370-26_PC_Plan_A1',
+    format: 'A1',
+    formatLabel: 'А1',
+    dimsLabel: 'А1 (841×594 мм)',
+    gostLabel: 'ГОСТ 2.303 / 2.304',
+  },
+  't170-a1-roller': {
+    shortLabel: 'Работа 2 · КР Т-170 · Лист 2 · Опорный каток, ККС и МК (М 1:1)',
+    fileBase: 'KR_23.02.04.1370-26_KZ_Katok_A1',
     format: 'A1',
     formatLabel: 'А1',
     dimsLabel: 'А1 (841×594 мм)',
@@ -84,6 +100,7 @@ export default function App() {
   const sheet1SvgRef = useRef<SVGSVGElement | null>(null);
   const sheet2SvgRef = useRef<SVGSVGElement | null>(null);
   const sheet3SvgRef = useRef<SVGSVGElement | null>(null);
+  const sheet3RollerSvgRef = useRef<SVGSVGElement | null>(null);
   const sheet4SvgRef = useRef<SVGSVGElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number }>({
     x: 0,
@@ -175,6 +192,7 @@ export default function App() {
     if (activeView === 'sheet1') return sheet1SvgRef.current;
     if (activeView === 'sheet2') return sheet2SvgRef.current;
     if (activeView === 't170-a1') return sheet3SvgRef.current;
+    if (activeView === 't170-a1-roller') return sheet3RollerSvgRef.current;
     if (activeView === 'task4-a3') return sheet4SvgRef.current;
     return null;
   };
@@ -218,6 +236,23 @@ export default function App() {
     try {
       await downloadPdfA1(sheet1SvgRef.current, `${SHEET_META.sheet1.fileBase}.pdf`);
       await downloadPdfA1(sheet2SvgRef.current, `${SHEET_META.sheet2.fileBase}.pdf`);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Ошибка экспорта PDF');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleDownloadT170BothPdfs = async () => {
+    if (!sheet3SvgRef.current || !sheet3RollerSvgRef.current) return;
+    setExportError(null);
+    setExporting('both');
+    try {
+      await downloadPdfA1(sheet3SvgRef.current, `${SHEET_META['t170-a1'].fileBase}.pdf`);
+      await downloadPdfA1(
+        sheet3RollerSvgRef.current,
+        `${SHEET_META['t170-a1-roller'].fileBase}.pdf`,
+      );
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Ошибка экспорта PDF');
     } finally {
@@ -328,7 +363,19 @@ export default function App() {
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
-            Чертёж Т-170 (А1)
+            Т-170 Лист 1 (А1)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleViewChange('t170-a1-roller')}
+            aria-current={activeView === 't170-a1-roller' ? 'page' : undefined}
+            className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer ${
+              activeView === 't170-a1-roller'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Т-170 Лист 2 (А1)
           </button>
           <button
             type="button"
@@ -404,7 +451,7 @@ export default function App() {
       ) : activeView === 't170-docx' ? (
         <CourseworkT170View
           onDownloadDocx={handleDownloadDocx}
-          onOpenDrawing={() => handleViewChange('t170-a1')}
+          onOpenDrawing={(sheet) => handleViewChange(sheet === 'roller' ? 't170-a1-roller' : 't170-a1')}
           exporting={exporting === 'docx'}
         />
       ) : (
@@ -447,6 +494,7 @@ export default function App() {
             {activeView === 'sheet1' && <Sheet1WorkshopPlan svgRef={sheet1SvgRef} />}
             {activeView === 'sheet2' && <Sheet2CombinedA1 svgRef={sheet2SvgRef} />}
             {activeView === 't170-a1' && <Sheet3T170A1 svgRef={sheet3SvgRef} />}
+            {activeView === 't170-a1-roller' && <Sheet3T170RollerA1 svgRef={sheet3RollerSvgRef} />}
             {activeView === 'task4-a3' && <Sheet4Task4V14A3 svgRef={sheet4SvgRef} />}
           </div>
 
@@ -520,6 +568,18 @@ export default function App() {
               </button>
             )}
 
+            {(activeView === 't170-a1' || activeView === 't170-a1-roller') && (
+              <button
+                type="button"
+                onClick={handleDownloadT170BothPdfs}
+                disabled={exporting !== null}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                {exporting === 'both' ? 'Экспорт...' : 'Оба листа PDF'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => window.print()}
@@ -548,6 +608,8 @@ export default function App() {
       >
         {activeView !== 'sheet1' && <Sheet1WorkshopPlan svgRef={sheet1SvgRef} />}
         {activeView !== 'sheet2' && <Sheet2CombinedA1 svgRef={sheet2SvgRef} />}
+        {activeView !== 't170-a1' && <Sheet3T170A1 svgRef={sheet3SvgRef} />}
+        {activeView !== 't170-a1-roller' && <Sheet3T170RollerA1 svgRef={sheet3RollerSvgRef} />}
         {activeView !== 'task4-a3' && <Sheet4Task4V14A3 svgRef={sheet4SvgRef} />}
       </div>
     </div>

@@ -16,11 +16,17 @@ export interface Form1TitleBlockProps {
   designationSuffix: 'ПЦ' | 'КЭ' | 'КХ';
   customDesignation?: string;
   titleLines: string[];
+  materialLine?: string;
+  massValue?: string;
   scale?: string;
   sheetNum?: string;
   sheetCount?: string;
   formatLabel: 'А1' | 'А3';
   showBottomNotes?: boolean;
+  developerName?: string;
+  reviewerName?: string;
+  groupLabel?: string;
+  slantDeg?: number;
 }
 
 /**
@@ -36,11 +42,17 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
   designationSuffix,
   customDesignation,
   titleLines,
+  materialLine,
+  massValue,
   scale = '',
   sheetNum = '',
   sheetCount = '',
   formatLabel,
   showBottomNotes = true,
+  developerName = STAMP_METADATA.developer,
+  reviewerName = STAMP_METADATA.reviewer,
+  groupLabel = STAMP_METADATA.group,
+  slantDeg = 0,
 }) => {
   const w = 185;
   const h = 55;
@@ -97,13 +109,13 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
       <GostText x={1.0} y={52.5} size={3.1} maxWidth={14.4} anchor="start">Утв.</GostText>
 
       {/* Names (№ докум. column: x=17..40) — Signatures intentionally blank */}
-      <GostText x={18} y={22.5} size={3.4} maxWidth={21} anchor="start">{STAMP_METADATA.developer}</GostText>
-      <GostText x={18} y={27.5} size={3.4} maxWidth={21} anchor="start">{STAMP_METADATA.reviewer}</GostText>
+      <GostText x={18} y={22.5} size={3.4} maxWidth={21} anchor="start" slant={slantDeg}>{developerName}</GostText>
+      <GostText x={18} y={27.5} size={3.4} maxWidth={21} anchor="start" slant={slantDeg}>{reviewerName}</GostText>
 
       {/* Right section (x=65..185, width=120mm) */}
       {/* Top designation box (y=0..15) */}
       <line x1={65} y1={15} x2={185} y2={15} stroke="#000000" strokeWidth={S} />
-      <GostText x={125} y={7.5} size={6.6} scaleX={0.74} maxWidth={76}>{designation}</GostText>
+      <GostText x={125} y={7.5} size={6.6} scaleX={0.74} maxWidth={76} slant={slantDeg}>{designation}</GostText>
 
       {/* Horizontal thick divider at y=40 across full right section (x=65..185) */}
       <line x1={65} y1={40} x2={185} y2={40} stroke="#000000" strokeWidth={S} />
@@ -113,7 +125,7 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
 
       {/* Title lines in (x=65..135, y=15..40) */}
       {titleLines.length === 1 ? (
-        <GostText x={100} y={27.5} size={8.8} maxWidth={64}>{titleLines[0]}</GostText>
+        <GostText x={100} y={27.5} size={8.8} maxWidth={64} slant={slantDeg}>{titleLines[0]}</GostText>
       ) : (
         titleLines.map((line, idx) => {
           const isLong = line.length > 16;
@@ -125,11 +137,17 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
               y={baseY}
               size={isLong ? 6.0 : 7.2}
               maxWidth={64}
+              slant={slantDeg}
             >
               {line}
             </GostText>
           );
         })
+      )}
+
+      {/* Optional material line in bottom box (x=65..135, y=40..55) */}
+      {materialLine && (
+        <GostText x={100} y={47.5} size={4.8} maxWidth={66} slant={slantDeg}>{materialLine}</GostText>
       )}
 
       {/* Right meta block (x=135..185, width=50mm) */}
@@ -146,20 +164,21 @@ export const Form1TitleBlock: React.FC<Form1TitleBlockProps> = ({
       <line x1={140} y1={20} x2={140} y2={35} stroke="#000000" strokeWidth={t} />
       <line x1={145} y1={20} x2={145} y2={35} stroke="#000000" strokeWidth={t} />
 
-      {/* Scale value */}
-      {scale && <GostText x={176} y={27.5} size={5.2} maxWidth={16}>{scale}</GostText>}
+      {/* Mass and Scale values */}
+      {massValue && <GostText x={158.5} y={27.5} size={4.8} maxWidth={15} slant={slantDeg}>{massValue}</GostText>}
+      {scale && <GostText x={176} y={27.5} size={5.2} maxWidth={16} slant={slantDeg}>{scale}</GostText>}
 
       {/* Single 5mm row y=35..40: Лист (22mm) | Листов 1 (28mm) */}
       <line x1={135} y1={35} x2={185} y2={35} stroke="#000000" strokeWidth={S} />
       <line x1={157} y1={35} x2={157} y2={40} stroke="#000000" strokeWidth={S} />
 
       <GostText x={138} y={37.5} size={3.0} anchor="start" maxWidth={12}>Лист</GostText>
-      {sheetNum && <GostText x={151.5} y={37.5} size={3.4}>{sheetNum}</GostText>}
+      {sheetNum && <GostText x={151.5} y={37.5} size={3.4} slant={slantDeg}>{sheetNum}</GostText>}
       <GostText x={159.5} y={37.5} size={3.0} anchor="start" maxWidth={15}>Листов</GostText>
-      {sheetCount && <GostText x={179.5} y={37.5} size={3.4}>{sheetCount}</GostText>}
+      {sheetCount && <GostText x={179.5} y={37.5} size={3.4} slant={slantDeg}>{sheetCount}</GostText>}
 
       {/* Bottom org/group box (y=40..55): НМК гр. М-23-2 */}
-      <GostText x={160} y={47.5} size={6.0} scaleX={0.76} maxWidth={44}>{STAMP_METADATA.group}</GostText>
+      <GostText x={160} y={47.5} size={6.0} scaleX={0.76} maxWidth={44} slant={slantDeg}>{groupLabel}</GostText>
 
       {/* Margin notes below title block */}
       {showBottomNotes && (

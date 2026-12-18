@@ -12,17 +12,25 @@ import {
   T170_TOTAL_EQUIPMENT_AREA,
   T170_TRANSMISSION_NODES,
 } from '../works/t170/t170Data';
-import { buildRollerSketchSvg, buildWorkshopPlanSvg } from '../works/t170/t170Diagrams';
+import { T170_SPEC_GROUPED_ENTRIES } from '../works/t170/t170A1Layout';
+import {
+  buildRollerIllustrationSvg,
+  buildRollerSketchSvg,
+  buildTransmissionNodesSvg,
+  buildWorkshopPlanSvg,
+} from '../works/t170/t170Diagrams';
 import { downloadSimpleGuideDocx, SIMPLE_GUIDE_SECTIONS } from '../works/t170/simpleGuideDocx';
 
 export interface CourseworkT170ViewProps {
   onDownloadDocx: () => Promise<void>;
-  onOpenDrawing: () => void;
+  onOpenDrawing: (sheet?: 'plan' | 'roller') => void;
   exporting: boolean;
 }
 
 type ChapterId =
   | 'title'
+  | 'assignment'
+  | 'toc'
   | 'intro'
   | 'sec1'
   | 'sec2'
@@ -32,15 +40,80 @@ type ChapterId =
   | 'guide';
 
 const CHAPTERS: Array<{ id: ChapterId; label: string }> = [
-  { id: 'title', label: 'Титульный лист и задание' },
-  { id: 'intro', label: 'Содержание и введение' },
+  { id: 'title', label: '1. Титульный лист (рамка)' },
+  { id: 'assignment', label: '2. Задание (без рамки)' },
+  { id: 'toc', label: '3. Содержание и Введение' },
   { id: 'sec1', label: '1. Технологический расчёт' },
   { id: 'sec2', label: '2. Планировка участка' },
-  { id: 'sec3', label: '3. Опорный каток' },
+  { id: 'sec3', label: '3. Опорный каток (50-21-147СП)' },
   { id: 'sec4', label: '4. Охрана труда и экология' },
   { id: 'conclusion', label: 'Заключение и источники' },
   { id: 'guide', label: 'Простыми словами (с примерами)' },
 ];
+
+const TOC_ENTRIES: Array<{ label: string; page: string; bold?: boolean }> = [
+  { label: 'ВВЕДЕНИЕ', page: '4', bold: true },
+  { label: '1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', page: '5', bold: true },
+  { label: '1.1 Характеристика объекта ремонта и анализ конструкции узлов трансмиссии', page: '5' },
+  { label: '1.2 Расчёт годовой трудоёмкости и распределение работ по видам', page: '6' },
+  { label: '1.3 Режим работы участка и расчёт фондов времени', page: '7' },
+  { label: '1.4 Расчёт численности работающих на участке', page: '8' },
+  { label: '1.5 Расчёт и подбор основного технологического оборудования', page: '9' },
+  { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', page: '11', bold: true },
+  { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии', page: '11' },
+  { label: '2.2 Расчёт площади участка и обоснование строительных параметров', page: '12' },
+  { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', page: '13', bold: true },
+  { label: '3.1 Назначение, условия работы и характеристика детали', page: '13' },
+  { label: '3.2 Анализ основных дефектов и выбор способов восстановления', page: '15' },
+  { label: '3.3 Маршрутный технологический процесс восстановления', page: '16' },
+  { label: '3.4 Расчёт режимов наплавки, резания и норм времени', page: '17' },
+  { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', page: '19', bold: true },
+  { label: '4.1 Требования безопасности при выполнении ремонтных работ', page: '19' },
+  { label: '4.2 Расчёт искусственного освещения и вентиляции участка', page: '20' },
+  { label: '4.3 Пожарная безопасность и охрана окружающей среды', page: '21' },
+  { label: 'ЗАКЛЮЧЕНИЕ', page: '22', bold: true },
+  { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', page: '23', bold: true },
+];
+
+const Form2aStampPreview: React.FC<{ pageLabel: string }> = ({ pageLabel }) => (
+  <div className="mt-6 border-t-2 border-black text-[11px] leading-tight">
+    <table className="w-full border-collapse">
+      <tbody>
+        <tr>
+          <td className="border-r border-b border-black w-7 h-4" />
+          <td className="border-r border-b border-black w-10 h-4" />
+          <td className="border-r border-b border-black w-20 h-4" />
+          <td className="border-r border-b border-black w-14 h-4" />
+          <td className="border-r-2 border-b border-black w-10 h-4" />
+          <td
+            rowSpan={3}
+            className="border-r-2 border-black text-center align-middle font-bold italic text-sm tracking-wide px-2"
+          >
+            {T170_PROJECT.designation}
+          </td>
+          <td className="border-b border-black w-12 text-center italic text-[10px]">Лист</td>
+        </tr>
+        <tr>
+          <td className="border-r border-b-2 border-black h-4" />
+          <td className="border-r border-b-2 border-black h-4" />
+          <td className="border-r border-b-2 border-black h-4" />
+          <td className="border-r border-b-2 border-black h-4" />
+          <td className="border-r-2 border-b-2 border-black h-4" />
+          <td rowSpan={2} className="text-center align-middle font-semibold italic text-xs">
+            {pageLabel}
+          </td>
+        </tr>
+        <tr className="italic text-[10px] text-center">
+          <td className="border-r border-black h-4">Изм.</td>
+          <td className="border-r border-black h-4">Лист</td>
+          <td className="border-r border-black h-4">№ докум.</td>
+          <td className="border-r border-black h-4">Подп.</td>
+          <td className="border-r-2 border-black h-4">Дата</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+);
 
 export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
   onDownloadDocx,
@@ -49,7 +122,9 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
 }) => {
   const [activeChapter, setActiveChapter] = useState<ChapterId>('title');
 
+  const transmissionSvg = useMemo(() => buildTransmissionNodesSvg(), []);
   const workshopSvg = useMemo(() => buildWorkshopPlanSvg(), []);
+  const rollerIllustrationSvg = useMemo(() => buildRollerIllustrationSvg(), []);
   const rollerSvg = useMemo(() => buildRollerSketchSvg(), []);
 
   const scrollToSection = (id: ChapterId) => {
@@ -63,9 +138,9 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
   return (
     <div className="flex-1 flex min-h-0 bg-[#e8ecf1] overflow-hidden select-text">
       {/* Left Document Outline Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-white border-r border-slate-200 p-4 overflow-y-auto">
+      <aside className="hidden lg:flex w-68 shrink-0 flex-col bg-white border-r border-slate-200 p-4 overflow-y-auto">
         <div className="text-xs font-semibold text-slate-500 mb-3 px-2">
-          Структура ПЗ (ГОСТ 7.32-2017)
+          Структура ПЗ (Форма 2а · № 1370)
         </div>
         <nav className="flex flex-col gap-1" aria-label="Разделы пояснительной записки">
           {CHAPTERS.map((ch) => (
@@ -86,32 +161,40 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
 
         <div className="mt-6 pt-4 border-t border-slate-200 flex flex-col gap-2">
           <div className="text-xs font-medium text-slate-500 px-1">
-            Параметры оформления DOCX
+            Оформление и чертежи
           </div>
           <div className="text-xs text-slate-700 px-1 leading-relaxed font-mono tabular-nums">
-            А4 · 210×297 мм
+            Шифр: {T170_PROJECT.designation}
             <br />
-            Поля: 30 / 15 / 20 / 20 мм
+            А4 · 210×297 мм · Форма 2а
             <br />
-            Times New Roman · 14 пт
+            Times New Roman · 14 пт · 1,5
             <br />
-            Интервал: 1,5 · Отступ 1,25 см
+            Графика: 2 листа А1
           </div>
           <button
             type="button"
-            onClick={onOpenDrawing}
+            onClick={() => onOpenDrawing('plan')}
             className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-            Открыть чертёж (А1)
+            Лист 1 А1 · План (М 1:50)
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenDrawing('roller')}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+            Лист 2 А1 · Каток, ККС и МК
           </button>
           <a
-            href="/docs/KR_23.02.04.170-2026_T170_A1.pdf"
-            download="KR_23.02.04.170-2026_T170_A1.pdf"
+            href="/docs/KR_23.02.04.1370-26_T170_A1.pdf"
+            download="KR_23.02.04.1370-26_T170_A1.pdf"
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Скачать чертёж PDF (А1)
+            Скачать чертежи PDF (2×А1)
           </a>
           <button
             type="button"
@@ -127,7 +210,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
       {/* Main Scrollable Document Area */}
       <div className="flex-1 overflow-y-auto p-4 md:p-8">
         <div className="max-w-4xl mx-auto flex flex-col gap-6">
-          {/* Unboxed metadata + 4-column key KPI strip */}
+          {/* Header KPI Strip */}
           <div className="bg-white border border-slate-200 rounded-xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
               <div>
@@ -139,9 +222,9 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                   <span aria-hidden="true">·</span>
                   <span>{T170_PROJECT.institution} гр. {T170_PROJECT.group}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{T170_PROJECT.studentFull}</span>
+                  <span>{T170_PROJECT.studentShort}</span>
                   <span aria-hidden="true">·</span>
-                  <span>ГОСТ 7.32-2017 / ГОСТ 2.105-2019</span>
+                  <span>{T170_PROJECT.year} г.</span>
                 </div>
               </div>
               <button
@@ -183,48 +266,150 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
             </div>
           </div>
 
-          {/* Simulated A4 GOST Document Preview */}
-          <article
+          {/* СТРАНИЦА 1 — ТИТУЛЬНЫЙ ЛИСТ С ДВОЙНОЙ РАМКОЙ (без штампа Форма 2а и без подписей) */}
+          <section
+            id="cw-section-title"
             style={{ fontFamily: "'Times New Roman', Georgia, serif" }}
-            className="bg-white border border-slate-200 shadow-sm px-8 md:px-14 py-12 text-black text-[15px] leading-[1.6]"
+            className="bg-white shadow-sm p-4 md:p-6 text-black text-[15px] leading-[1.6]"
           >
-            {/* Title & Assignment */}
-            <section id="cw-section-title" className="pb-10 border-b border-slate-200">
+            <div className="border-[4px] border-double border-black px-8 md:px-14 py-12 flex flex-col justify-between min-h-[680px]">
               <div className="text-center space-y-1">
-                <p className="font-bold">МИНИСТЕРСТВО ОБРАЗОВАНИЯ И НАУКИ</p>
-                <p className="font-bold">Образовательная организация {T170_PROJECT.institution}</p>
-                <p className="text-sm">
-                  Специальность {T170_PROJECT.specialtyCode} «{T170_PROJECT.specialtyName}»
+                <p>{T170_PROJECT.ministry}</p>
+                <p className="font-bold">{T170_PROJECT.institutionFull}</p>
+              </div>
+
+              <div className="text-center my-10">
+                <p className="text-2xl font-bold tracking-wide">ПОЯСНИТЕЛЬНАЯ</p>
+                <p className="text-2xl font-bold tracking-wide">ЗАПИСКА</p>
+              </div>
+
+              <div className="space-y-3 text-left">
+                <p>
+                  к курсовой работе по:{' '}
+                  <span className="underline">{T170_PROJECT.disciplineSampleStyle}</span>
+                </p>
+                <p>
+                  на тему:{' '}
+                  <span className="underline">{T170_PROJECT.topic}.</span>
+                </p>
+                <p>
+                  студента специальности &quot;{T170_PROJECT.specialtyCode}&quot;{' '}
+                  <span className="ml-6">группы {T170_PROJECT.group}</span>
                 </p>
               </div>
 
-              <div className="text-center my-10 space-y-2">
-                <p className="text-xl font-bold">КУРСОВАЯ РАБОТА</p>
-                <p>по дисциплине «{T170_PROJECT.discipline}»</p>
-                <p className="font-bold text-base">Тема: «{T170_PROJECT.topic}»</p>
-                <p className="text-sm font-mono tabular-nums">{T170_PROJECT.designation}</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-10">
                 <div />
-                <div className="space-y-2 text-sm">
-                  <p>Выполнил: студент гр. <strong>{T170_PROJECT.group}</strong></p>
-                  <p>_________________ {T170_PROJECT.studentFull}</p>
-                  <p className="pt-2">Проверил: преподаватель</p>
-                  <p>_________________ {T170_PROJECT.reviewerShort}</p>
+                <div className="space-y-3 text-[15px]">
+                  <p>Выполнил _________________ ( {T170_PROJECT.studentShort} )</p>
+                  <p>Консультант _________________ ( {T170_PROJECT.reviewerShort} )</p>
+                  <p>Проверил _________________ ( {T170_PROJECT.reviewerShort} )</p>
                 </div>
               </div>
 
-              <div className="mt-8 pt-6 border-t border-slate-200">
-                <h2 className="text-center font-bold mb-3">ЗАДАНИЕ НА КУРСОВУЮ РАБОТУ</h2>
-                <p>1. Годовая производственная программа: <strong>Nг = {T170_PROJECT.annualProgram} компл.</strong></p>
-                <p>2. Удельная трудоёмкость восстановления одного комплекта узлов трансмиссии трактора Т-170: <strong>tудельн = {T170_PROJECT.unitLabor} чел.-ч</strong>.</p>
-                <p>3. Деталь для восстановления: <strong>{T170_PROJECT.partName} ({T170_PROJECT.partNumber}, {T170_PROJECT.partMaterial})</strong>.</p>
+              <div className="text-center font-bold mt-14">{T170_PROJECT.year}</div>
+            </div>
+          </section>
+
+          {/* СТРАНИЦА 2 — ЗАДАНИЕ (БЕЗ РАМКИ И БЕЗ ПОДПИСИ) */}
+          <section
+            id="cw-section-assignment"
+            style={{ fontFamily: "'Times New Roman', Georgia, serif" }}
+            className="bg-white border border-slate-200 shadow-sm px-8 md:px-14 py-10 text-black text-[14px] leading-[1.5]"
+          >
+            <p className="text-center font-bold text-base">{T170_PROJECT.institutionTitleCase}</p>
+            <p className="text-center font-bold text-base mt-1 mb-4">ЗАДАНИЕ</p>
+
+            <div className="space-y-2">
+              <p>
+                Для курсового проектирования{' '}
+                <span className="underline">{T170_PROJECT.discipline}</span>
+              </p>
+              <p>
+                студента <span className="underline">&nbsp;&nbsp;&nbsp;4&nbsp;&nbsp;&nbsp;</span> курса{' '}
+                <span className="underline">&nbsp;&nbsp;&nbsp;{T170_PROJECT.group}&nbsp;&nbsp;&nbsp;</span> группы
+              </p>
+              <div className="text-center pt-1">
+                <p className="underline text-base">{T170_PROJECT.studentDative}</p>
+                <p className="text-[11px] text-slate-600">(фамилия, имя, отчество)</p>
               </div>
+              <p>
+                Тема проекта <span className="underline">{T170_PROJECT.topic}</span>
+              </p>
+            </div>
+
+            <p className="text-center font-bold mt-4 mb-2">Данные по проекту</p>
+            <div className="divide-y divide-black border-b border-black text-[13px]">
+              <div className="py-1">Курсовой проект должен быть выполнен в следующем объеме:</div>
+              <div className="py-1">1&nbsp;&nbsp;Пояснительная записка – 25 – 40 листов машинописного текста</div>
+              <div className="py-1">2&nbsp;&nbsp;Графическая часть – 2 листа А1</div>
+              <div className="py-1">
+                3&nbsp;&nbsp;Годовая производственная программа – {T170_PROJECT.annualProgram} комплектов;
+                удельная трудоёмкость – {T170_PROJECT.unitLabor} чел.-ч; деталь – опорный каток гусеничного
+                движителя ({T170_PROJECT.partNumber}).
+              </div>
+              <div className="py-1">Курсовой проект выполняется в следующем объеме:</div>
+              <div className="py-1">
+                1. Пояснительная записка и расчетная часть проекта. Организационная часть. Краткое
+                описание узла и его основных неисправностей. Определение трудоемкости ремонта.
+                Состав участка. Расчёт годовых фондов времени рабочих и оборудования. Расчёт общей
+                площади участка. Техника безопасности, противопожарные мероприятия и охрана окружающей среды.
+              </div>
+              <div className="py-1">2. Технологическая часть. Разработка технологического процесса ремонта детали.</div>
+            </div>
+
+            <p className="font-bold mt-4 mb-1">1. Графическая часть проекта</p>
+            <div className="divide-y divide-black border-b border-black text-[13px]">
+              <div className="py-1">1. Лист № 1&nbsp;&nbsp;А1 – План участка с расстановкой оборудования и экспликацией.</div>
+              <div className="py-1">
+                2. Лист № 2&nbsp;&nbsp;А1 – Ремонтный чертёж детали. Разработка маршрута восстановления –{' '}
+                {T170_PROJECT.partName.toLowerCase()} {T170_PROJECT.partNumber}.
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 text-[13px]">
+              <div className="space-y-2">
+                <p>
+                  Дата выдачи&nbsp;&nbsp;&nbsp;&nbsp;<span className="underline">{T170_PROJECT.issueDate}</span>
+                </p>
+                <p>
+                  Срок окончания&nbsp;<span className="underline">{T170_PROJECT.dueDate}</span>
+                </p>
+              </div>
+              <div className="md:text-right space-y-2">
+                <p>Преподаватель-руководитель</p>
+                <p>
+                  проекта&nbsp;&nbsp;_________________&nbsp;&nbsp;
+                  <span className="underline">{T170_PROJECT.reviewerAssignment}</span>
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* СТРАНИЦЫ 3..23 — СОДЕРЖАНИЕ И ТЕКСТОВАЯ ЧАСТЬ В РАМКЕ ГОСТ 2.104-2006 ФОРМА 2а */}
+          <article
+            style={{ fontFamily: "'Times New Roman', Georgia, serif" }}
+            className="bg-white border-2 border-black shadow-sm px-8 md:px-12 pt-8 pb-4 text-black text-[15px] leading-[1.6]"
+          >
+            {/* Содержание */}
+            <section id="cw-section-toc" className="pb-8 border-b border-slate-300">
+              <h2 className="text-center font-bold mb-4">Содержание</h2>
+              <div className="space-y-1 text-sm">
+                {TOC_ENTRIES.map((row) => (
+                  <div
+                    key={row.label}
+                    className={`flex items-baseline justify-between gap-4 ${row.bold ? 'font-bold' : ''}`}
+                  >
+                    <span>{row.label}</span>
+                    <span className="font-mono tabular-nums shrink-0">{row.page}</span>
+                  </div>
+                ))}
+              </div>
+              <Form2aStampPreview pageLabel="3" />
             </section>
 
-            {/* Intro */}
-            <section id="cw-section-intro" className="py-8 border-b border-slate-200">
+            {/* Введение */}
+            <section id="cw-section-intro" className="py-8 border-b border-slate-300">
               <h2 className="text-center font-bold mb-4">ВВЕДЕНИЕ</h2>
               <p className="indent-8 text-justify mb-3">
                 Эффективная эксплуатация тяжёлых гусеничных тракторов класса тяги 10 тонн, к которым относится трактор Т-170 производства ЧТЗ, требует своевременного проведения капитального и текущего ремонта узлов трансмиссии. Выделение специализированного участка ремонта трансмиссии на основе агрегатно-участкового метода позволяет снизить простой машин и обеспечить высокое качество восстановления деталей.
@@ -232,10 +417,11 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
               <p className="indent-8 text-justify">
                 В курсовой работе выполнены технологический и организационный расчёты участка при программе Nг = {T170_PROJECT.annualProgram} компл. и tуд = {T170_PROJECT.unitLabor} чел.-ч, разработана планировка производственного помещения 24 × 12 м и спроектирован маршрутный технологический процесс восстановления детали «{T170_PROJECT.partName}».
               </p>
+              <Form2aStampPreview pageLabel="4" />
             </section>
 
-            {/* Section 1 */}
-            <section id="cw-section-sec1" className="py-8 border-b border-slate-200 space-y-4">
+            {/* Раздел 1 */}
+            <section id="cw-section-sec1" className="py-8 border-b border-slate-300 space-y-4">
               <h2 className="font-bold indent-8">
                 1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170
               </h2>
@@ -267,6 +453,14 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 </table>
               </div>
 
+              <div
+                className="border border-slate-200 p-2 bg-white overflow-hidden mt-4"
+                dangerouslySetInnerHTML={{ __html: transmissionSvg }}
+              />
+              <p className="text-center text-sm">
+                Рисунок 1 — Схема расположения основных узлов трансмиссии трактора Т-170
+              </p>
+
               <p className="text-sm mt-4">Таблица 2 — Распределение годовой трудоёмкости по видам работ</p>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse border border-black text-xs">
@@ -297,37 +491,46 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 </table>
               </div>
 
-              <p className="text-sm mt-4">Таблица 3 — Штатная ведомость и Таблица 4 — Оборудование ({T170_STAFF.length} категорий / {T170_EQUIPMENT.length} позиций)</p>
+              <p className="text-sm mt-4">Таблица 4 — Перечень оборудования участка по отделениям ({T170_STAFF.length} категорий / {T170_EQUIPMENT.length} позиций)</p>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse border border-black text-xs">
                   <thead>
                     <tr className="bg-slate-50">
                       <th className="border border-black p-1.5 text-center">Поз.</th>
-                      <th className="border border-black p-1.5 text-left">Оборудование</th>
-                      <th className="border border-black p-1.5 text-left">Модель</th>
-                      <th className="border border-black p-1.5 text-center">Кол-во</th>
-                      <th className="border border-black p-1.5 text-right">S, м²</th>
-                      <th className="border border-black p-1.5 text-right">кВт</th>
+                      <th className="border border-black p-1.5 text-left">Обозначение</th>
+                      <th className="border border-black p-1.5 text-left">Наименование</th>
+                      <th className="border border-black p-1.5 text-center">Кол.</th>
+                      <th className="border border-black p-1.5 text-center">Габариты, мм</th>
+                      <th className="border border-black p-1.5 text-right">Примечание</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {T170_EQUIPMENT.map((e) => (
-                      <tr key={e.pos}>
-                        <td className="border border-black p-1.5 text-center font-mono tabular-nums">{e.pos}</td>
-                        <td className="border border-black p-1.5">{e.name}</td>
-                        <td className="border border-black p-1.5">{e.model}</td>
-                        <td className="border border-black p-1.5 text-center font-mono tabular-nums">{e.qty}</td>
-                        <td className="border border-black p-1.5 text-right font-mono tabular-nums">{e.totalAreaM2.toFixed(2)}</td>
-                        <td className="border border-black p-1.5 text-right font-mono tabular-nums">{(e.powerKw * e.qty).toFixed(1)}</td>
-                      </tr>
-                    ))}
+                    {T170_SPEC_GROUPED_ENTRIES.map((entry, idx) =>
+                      entry.kind === 'group' ? (
+                        <tr key={`grp-${idx}`} className="bg-slate-100 font-semibold italic">
+                          <td colSpan={6} className="border border-black p-1 text-center">
+                            {entry.title}
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr key={`eq-${entry.row.pos}`}>
+                          <td className="border border-black p-1.5 text-center font-mono tabular-nums">{entry.row.pos}</td>
+                          <td className="border border-black p-1.5">{entry.row.code}</td>
+                          <td className="border border-black p-1.5">{entry.row.name}</td>
+                          <td className="border border-black p-1.5 text-center font-mono tabular-nums">{entry.row.qty}</td>
+                          <td className="border border-black p-1.5 text-center font-mono tabular-nums">{entry.row.dims}</td>
+                          <td className="border border-black p-1.5 text-right font-mono tabular-nums">{entry.row.note}</td>
+                        </tr>
+                      ),
+                    )}
                   </tbody>
                 </table>
               </div>
+              <Form2aStampPreview pageLabel="5–10" />
             </section>
 
-            {/* Section 2 */}
-            <section id="cw-section-sec2" className="py-8 border-b border-slate-200 space-y-4">
+            {/* Раздел 2 */}
+            <section id="cw-section-sec2" className="py-8 border-b border-slate-300 space-y-4">
               <h2 className="font-bold indent-8">
                 2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА
               </h2>
@@ -339,24 +542,34 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 dangerouslySetInnerHTML={{ __html: workshopSvg }}
               />
               <p className="text-center text-sm">
-                Рисунок 1 — Планировка участка по ремонту узлов трансмиссии трактора Т-170 (24 × 12 м)
+                Рисунок 2 — Планировка участка по ремонту узлов трансмиссии трактора Т-170 (24 × 12 м)
               </p>
+              <Form2aStampPreview pageLabel="11–12" />
             </section>
 
-            {/* Section 3 */}
-            <section id="cw-section-sec3" className="py-8 border-b border-slate-200 space-y-4">
+            {/* Раздел 3 */}
+            <section id="cw-section-sec3" className="py-8 border-b border-slate-300 space-y-4">
               <h2 className="font-bold indent-8">
                 3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «{T170_PROJECT.partName.toUpperCase()}»
               </h2>
               <p className="indent-8 text-justify">
                 Опорный каток (50-21-147СП, {T170_PROJECT.partMaterial}, масса {T170_PROJECT.partMassKg} кг) восстанавливается автоматической наплавкой поверхности катания Ø210h11 и внутренних торцов реборд проволокой Нп-30ХГСА под флюсом АН-348А на установке УД-209 с последующей чистовой токарной обработкой на станке 16К20 и закалкой ТВЧ до 45…52 HRC.
               </p>
+
+              <div
+                className="border border-slate-200 p-2 bg-white overflow-hidden"
+                dangerouslySetInnerHTML={{ __html: rollerIllustrationSvg }}
+              />
+              <p className="text-center text-sm">
+                Рисунок 3 — Общий вид и основные конструктивные элементы опорного катка 50-21-147СП
+              </p>
+
               <div
                 className="border border-slate-200 p-2 bg-white overflow-hidden"
                 dangerouslySetInnerHTML={{ __html: rollerSvg }}
               />
               <p className="text-center text-sm">
-                Рисунок 2 — Ремонтный эскиз детали «Опорный каток гусеничного движителя» (50-21-147СП)
+                Рисунок 4 — Ремонтный чертёж (эскиз) опорного катка 50-21-147СП с указанием дефектов 1…5
               </p>
 
               <p className="text-sm mt-4">Таблица 5 — Дефектация и способы восстановления опорного катка</p>
@@ -410,19 +623,21 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                   </tbody>
                 </table>
               </div>
+              <Form2aStampPreview pageLabel="13–18" />
             </section>
 
-            {/* Section 4 */}
-            <section id="cw-section-sec4" className="py-8 border-b border-slate-200 space-y-3">
+            {/* Раздел 4 */}
+            <section id="cw-section-sec4" className="py-8 border-b border-slate-300 space-y-3">
               <h2 className="font-bold indent-8">
                 4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ
               </h2>
               <p className="indent-8 text-justify">
                 Освещение участка площадью 288 м² при норме Eн = 300 лк обеспечивается 24 промышленными светодиодными светильниками ДСП-01-100-001 (Eф = 321 лк). Общеобменная вентиляция при кратности Kкр = 3 ч⁻¹ обеспечивает воздухообмен L = 5184 м³/ч, дополнительно установлены местные вытяжные зонты над мойкой АМ-275, наплавочными постами УД-209 и окрасочной камерой КО-1600. Категория пожароопасности — В; предусмотрено оборотное водоснабжение мойки и раздельный сбор отработанных масел и стружки.
               </p>
+              <Form2aStampPreview pageLabel="19–21" />
             </section>
 
-            {/* Conclusion & References */}
+            {/* Заключение и Список источников */}
             <section id="cw-section-conclusion" className="pt-8 space-y-4">
               <h2 className="text-center font-bold">ЗАКЛЮЧЕНИЕ</h2>
               <p className="indent-8 text-justify">
@@ -435,10 +650,11 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                   <li key={idx} className="text-justify">{ref}</li>
                 ))}
               </ol>
+              <Form2aStampPreview pageLabel="22–23" />
             </section>
           </article>
 
-          {/* Separate Plain-Language Guide Card */}
+          {/* Шпаргалка */}
           <section
             id="cw-section-guide"
             className="bg-white border border-slate-200 rounded-xl p-6 md:p-10 space-y-6"

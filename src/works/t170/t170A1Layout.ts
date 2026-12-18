@@ -60,7 +60,17 @@ export const T170_PLAN_BOXES: PlanEquipmentBox[] = [
   { pos: 17, x: 21.7, y: 10.2, w: 2.0, h: 1.5 },
 ];
 
-export const T170_SPEC_ROWS = T170_EQUIPMENT.map((eq) => {
+export interface SpecItemRow {
+  pos: string;
+  code: string;
+  name: string;
+  qty: string;
+  dims: string;
+  note: string;
+  zone: string;
+}
+
+export const T170_SPEC_ROWS: SpecItemRow[] = T170_EQUIPMENT.map((eq) => {
   const totalKw = Number((eq.powerKw * eq.qty).toFixed(1));
   return {
     pos: String(eq.pos),
@@ -78,11 +88,54 @@ export const T170_SPEC_ROWS = T170_EQUIPMENT.map((eq) => {
     qty: String(eq.qty),
     dims: eq.dimsMm.replace('Пролёт ', 'L='),
     note: totalKw > 0 ? `${String(totalKw).replace('.', ',')} кВт` : `${String(eq.totalAreaM2).replace('.', ',')} м²`,
+    zone: eq.zone,
   };
 });
 
+export type GroupedSpecEntry =
+  | { kind: 'group'; title: string }
+  | { kind: 'item'; row: SpecItemRow };
+
+const ZONE_GROUP_TITLES: Record<string, string> = {
+  'Моечно-разборочная': 'Моечно-разборочное отделение',
+  'Разборочно-сборочная': 'Разборочное отделение',
+  'Дефектация и комплектование': 'Дефектовочное отделение',
+  'Станочно-наплавочная': 'Станочное отделение',
+  'Сварочно-наплавочная': 'Сварочно-наплавочное отделение',
+  'Сборочная': 'Слесарно-сборочное отделение',
+  'Испытательная': 'Испытательное и окрасочное отделение',
+  'Склад обменного фонда': 'Склад обменного фонда',
+  'Весь пролёт': 'Подъёмно-транспортное оборудование',
+};
+
+export const T170_SPEC_GROUPED_ENTRIES: GroupedSpecEntry[] = (() => {
+  const result: GroupedSpecEntry[] = [];
+  const seenZones = new Set<string>();
+  for (const row of T170_SPEC_ROWS) {
+    if (!seenZones.has(row.zone)) {
+      seenZones.add(row.zone);
+      result.push({
+        kind: 'group',
+        title: ZONE_GROUP_TITLES[row.zone] ?? row.zone,
+      });
+    }
+    result.push({ kind: 'item', row });
+  }
+  return result;
+})();
+
+export const T170_PLAN_ZONE_EXPLICATION: Array<{ num: string; name: string; area: string }> = [
+  { num: 'I', name: 'Моечно-разборочное отделение', area: '24,0 м²' },
+  { num: 'II', name: 'Разборочно-сборочное отделение', area: '24,0 м²' },
+  { num: 'III', name: 'Отделение дефектации и комплектования', area: '18,0 м²' },
+  { num: 'IV', name: 'Станочно-наплавочное и сварочное отделение', area: '74,0 м²' },
+  { num: 'V', name: 'Склад обменного фонда и слесарно-сборочные посты', area: '48,0 м²' },
+  { num: 'VI', name: 'Испытательное и окрасочное отделение', area: '48,0 м²' },
+  { num: 'VII', name: 'Центральный транспортный проезд', area: '52,0 м²' },
+];
+
 /**
- * Технические требования по ГОСТ 2.316-2008 (ширина колонки 185 мм, перенос по строкам без сжатия).
+ * Технические требования по ГОСТ 2.316-2008 (для чертежа детали 50-21-147СП).
  */
 export const T170_TECH_REQ_LINES: string[] = [
   '1. Материал детали — сталь 45Л ГОСТ 977-88, масса 48,5 кг.',
@@ -109,10 +162,10 @@ export const T170_TEP_ROWS: Array<[string, string]> = [
 
 export const T170_PLAN_GEOMETRY = {
   scale: 20, // 1 м = 20 мм (М 1:50)
-  x: 62,
-  y: 54,
-  w: 480, // 24 * 20
-  h: 240, // 12 * 20
+  x: 68,
+  y: 66,
+  w: 480, // 24 * 20 мм
+  h: 240, // 12 * 20 мм
   wallThickM: 0.4,
   partThickM: 0.2,
   topWindows: [
@@ -130,8 +183,11 @@ export const T170_PLAN_GEOMETRY = {
 };
 
 export const T170_ROLLER_GEOMETRY = {
-  rx: 702,
-  ry: 166,
+  // Координаты на Листе 2 (верхняя левая зона А, масштаб 1:1)
+  rx: 128, // центр главного вида (ширина 166 мм: x=45..211)
+  ry: 152, // ось катка (высота 246 мм: y=29..275)
+  sideCx: 356, // центр вида слева (Ø246 мм: x=233..479)
+  sideCy: 152,
   halfW: 83, // 166 / 2
   halfGroove: 49, // 98 / 2
   rFlange: 123, // Ø246
@@ -141,8 +197,26 @@ export const T170_ROLLER_GEOMETRY = {
   rInner: 43, // Ø86
   boreDepth: 46,
   chamferLen: 10,
-  boltRadius: 84, // bolt circle Ø168 inside flange
+  boltRadius: 84, // Ø168 делительная окружность (8 отв. М12-6H)
   boltDepth: 18,
-  boltMinorHalf: 5.1, // Ø10.2 drill
-  boltMajorHalf: 6.0, // M12
+  boltMinorHalf: 5.1, // Ø10.2 сверление
+  boltMajorHalf: 6.0, // М12
+  boltCount: 8,
 };
+
+export interface MkRowEntry {
+  rowNum: string;
+  marker: 'А' | 'Б' | 'О' | 'Т' | '';
+  // Для строки А: цех, уч, рм, опер, код_и_наименование, документ, нормативные графы
+  // Для строки Б: оборудование и режимы (СМ/ПР/Р/УТ/КР/КОИД/ЕН/ОП/Кшт/Тп.з/Тшт)
+  // Для О / Т: текст перехода или оснастки
+  leftText: string;
+  shop?: string;
+  sector?: string;
+  workplace?: string;
+  opNum?: string;
+  docCode?: string;
+  koefSh?: string;
+  tpz?: string;
+  tsht?: string;
+}

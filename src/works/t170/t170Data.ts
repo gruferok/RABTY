@@ -1,16 +1,26 @@
 export interface T170ProjectParams {
   studentFull: string;
+  studentDative: string;
   studentShort: string;
   reviewerShort: string;
+  reviewerAssignment: string;
   group: string;
   institution: string;
+  ministry: string;
+  institutionFull: string;
+  institutionTitleCase: string;
   specialtyCode: string;
   specialtyName: string;
   discipline: string;
+  disciplineSampleStyle: string;
   workType: string;
   topic: string;
   designation: string;
+  planDesignation: string;
+  partDesignation: string;
   year: string;
+  issueDate: string;
+  dueDate: string;
   annualProgram: number; // N_г, компл.
   unitLabor: number; // t_уд, чел.-ч
   totalLabor: number; // T_г = N_г * t_уд, чел.-ч
@@ -22,18 +32,29 @@ export interface T170ProjectParams {
 
 export const T170_PROJECT: T170ProjectParams = {
   studentFull: 'Аникеев Антон Александрович',
-  studentShort: 'Аникеев А.А.',
+  studentDative: 'Аникееву Антону',
+  studentShort: 'Аникеев А.',
   reviewerShort: 'Миняев Г.С.',
+  reviewerAssignment: 'Миняев Г С',
   group: 'М-23-2',
   institution: 'НМК',
+  ministry: 'МИНИСТЕРСТВО ОБРАЗОВАНИЯ ТУЛЬСКОЙ ОБЛАСТИ',
+  institutionFull: 'ГПОУ ТО "НОВОМОСКОВСКИЙ МНОГОПРОФИЛЬНЫЙ КОЛЛЕДЖ"',
+  institutionTitleCase: 'ГПОУ ТО «Новомосковский многопрофильный колледж»',
   specialtyCode: '23.02.04',
   specialtyName:
     'Техническая эксплуатация подъёмно-транспортных, строительных, дорожных машин и оборудования (по отраслям)',
   discipline: 'Ремонт подъёмно-транспортных, строительных, дорожных машин и оборудования',
+  disciplineSampleStyle:
+    'Ремонт подъёмно-транспортных, строительных, дорожных машин в стационарных мастерских и на месте выполнения работ.',
   workType: 'Курсовая работа',
   topic: 'Проект участка по ремонту узлов трансмиссии трактора Т-170',
-  designation: 'КР 23.02.04.170-2026 ПЗ',
+  designation: 'КР 23.02.04.1370-26',
+  planDesignation: 'КР 23.02.04.1370-26 ПЦ',
+  partDesignation: 'КР 23.02.04.1370-26 КЗ',
   year: '2026',
+  issueDate: '14 октября 2026 г.',
+  dueDate: '17 декабря 2026 г.',
   annualProgram: 500,
   unitLabor: 70,
   totalLabor: 35000,
@@ -543,6 +564,9 @@ export interface RollerDefectRow {
   nominalDim: string;
   permissibleDim: string;
   limitDim: string;
+  byDrawing: string;
+  newDim: string;
+  usedPermissible: string;
   controlMethod: string;
   restorationMethod: string;
 }
@@ -554,6 +578,9 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
     nominalDim: 'Ø 210_{-0,72}',
     permissibleDim: 'Ø 202,0',
     limitDim: 'Ø 198,0',
+    byDrawing: '210',
+    newDim: '210',
+    usedPermissible: '202',
     controlMethod: 'Штангенциркуль ШЦ-II-250-0,05 ГОСТ 166-89',
     restorationMethod:
       'Предварительная проточка до Ø203 мм, автоматическая наплавка под слоем флюса АН-348А проволокой Нп-30ХГСА, токарная обработка в Ø210h11, закалка ТВЧ до 45…52 HRC',
@@ -564,6 +591,9 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
     nominalDim: '98^{+0,87}',
     permissibleDim: '102,0',
     limitDim: '105,0',
+    byDrawing: '98',
+    newDim: '98',
+    usedPermissible: '102',
     controlMethod: 'Штангенциркуль ШЦ-II-250-0,05, шаблон',
     restorationMethod:
       'Автоматическая наплавка боковых поверхностей реборд под флюсом АН-348А с последующим подрезанием торцов на токарном станке до размера 98^{+0,87} мм',
@@ -574,6 +604,9 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
     nominalDim: 'Ø 130^{+0,040}',
     permissibleDim: 'Ø 130,08',
     limitDim: 'Ø 130,15',
+    byDrawing: '130',
+    newDim: '130',
+    usedPermissible: '130,08',
     controlMethod: 'Нутромер индикаторный НИ 100-160 ГОСТ 868-82',
     restorationMethod:
       'Растачивание, электродуговая наплавка (или осталивание) и последующее растачивание и внутреннее шлифование под номинальный размер Ø130H7',
@@ -584,6 +617,9 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
     nominalDim: 'М12-6H',
     permissibleDim: 'Не более 1 срыва нитки',
     limitDim: 'Более 2 ниток или выкрашивание',
+    byDrawing: 'М12-6H',
+    newDim: 'М12-6H',
+    usedPermissible: 'до 1 нитки',
     controlMethod: 'Резьбовой калибр-пробка М12-6H, визуально',
     restorationMethod:
       'Заварка изношенных отверстий электродами УОНИ-13/55, сверление Ø10,2 мм и нарезание новой резьбы М12-6H на вертикально-сверлильном станке',
@@ -594,6 +630,9 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
     nominalDim: 'Ø 146×15°',
     permissibleDim: 'Мелкие риски глубиной ≤ 0,1 мм',
     limitDim: 'Забоины глубиной > 0,2 мм',
+    byDrawing: 'Ø146×15°',
+    newDim: 'Ø146×15°',
+    usedPermissible: 'риски ≤0,1',
     controlMethod: 'Визуальный осмотр с лупой ЛП-4×, угломер',
     restorationMethod: 'Зачистка и проточка уплотнительной фаски с выдержкой шероховатости Ra 1,6 мкм',
   },
