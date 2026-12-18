@@ -41,29 +41,34 @@ import {
   buildRollerIllustrationSvg,
   buildRollerSketchSvg,
   buildTransmissionNodesSvg,
-  buildWorkshopPlanSvg,
 } from './t170Diagrams';
 
 // А4 (210 x 297 мм) в twips (1 мм = 56.6929 twips)
 const PAGE_W = 11906;
 const PAGE_H = 16838;
 
-// Секция 3 (рамка ГОСТ 2.104-2006 Форма 2а: левая 20 мм -> текст 26 мм, правая 5 мм -> 10 мм, верх 5 мм -> 12 мм, низ 20 мм штамп -> 27 мм)
-const FRAMED_LEFT = 1474; // 26 мм
-const FRAMED_RIGHT = 567; // 10 мм
-const FRAMED_TOP = 680; // 12 мм
-const FRAMED_BOTTOM = 1531; // 27 мм (выше штампа 5..20 мм от нижнего края)
-const FRAMED_FOOTER = 284; // 5 мм от нижнего края бумаги
-const CONTENT_W = PAGE_W - FRAMED_LEFT - FRAMED_RIGHT; // 9865 twips (~174 мм)
+// Единые поля по всей пояснительной записке: левое 2,0 см, верх/право/низ 1,5 см (2×1,5×1,5×1,5 см)
+const MARGIN_LEFT = 1134; // 20 мм (2,0 см)
+const MARGIN_RIGHT = 850; // 15 мм (1,5 см)
+const MARGIN_TOP = 850; // 15 мм (1,5 см)
+const MARGIN_BOTTOM = 850; // 15 мм (1,5 см)
+const FRAMED_LEFT = MARGIN_LEFT;
+const FRAMED_RIGHT = MARGIN_RIGHT;
+const FRAMED_TOP = MARGIN_TOP;
+const FRAMED_BOTTOM = MARGIN_BOTTOM;
+const FRAMED_FOOTER = 284; // 5 мм от нижнего края листа до низа Формы 2а
+const CONTENT_W = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT; // 9922 twips (175 мм)
 
-// Титульный лист (двойная рамка ~10 мм) и лист ЗАДАНИЕ (без рамки)
-const TITLE_MARGIN_LR = 1418; // 25 мм
-const TITLE_MARGIN_TB = 1134; // 20 мм
-const TITLE_CONTENT_W = PAGE_W - TITLE_MARGIN_LR * 2; // 9070 twips
-const ASSIGN_MARGIN_L = 1418; // 25 мм
-const ASSIGN_MARGIN_R = 850; // 15 мм
-const ASSIGN_MARGIN_TB = 794; // 14 мм
-const ASSIGN_CONTENT_W = PAGE_W - ASSIGN_MARGIN_L - ASSIGN_MARGIN_R; // 9638 twips
+const TITLE_MARGIN_L = MARGIN_LEFT;
+const TITLE_MARGIN_R = MARGIN_RIGHT;
+const TITLE_MARGIN_T = MARGIN_TOP;
+const TITLE_MARGIN_B = MARGIN_BOTTOM;
+const TITLE_CONTENT_W = CONTENT_W; // 9922 twips
+const ASSIGN_MARGIN_L = MARGIN_LEFT;
+const ASSIGN_MARGIN_R = MARGIN_RIGHT;
+const ASSIGN_MARGIN_T = MARGIN_TOP;
+const ASSIGN_MARGIN_B = MARGIN_BOTTOM;
+const ASSIGN_CONTENT_W = CONTENT_W; // 9922 twips
 
 const FONT_NAME = 'Times New Roman';
 const SIZE_BODY = 28; // 14 пт
@@ -79,7 +84,13 @@ const THIN_BORDER = {
 
 const STAMP_BORDER = {
   style: BorderStyle.SINGLE,
-  size: 8,
+  size: 14, // ~0,62 мм — яркая чёткая линия как в КОМПАС-3D
+  color: '000000',
+};
+
+const STAMP_INNER_BORDER = {
+  style: BorderStyle.SINGLE,
+  size: 6,
   color: '000000',
 };
 
@@ -365,10 +376,10 @@ function gostTable(
  * Таблица перечня оборудования с разбивкой на отделения (по образцу 0015..0016.pdf)
  */
 function buildGroupedEquipmentTable(): Table {
-  // Ширина = 9865 twips
-  const colW = [620, 1520, 3985, 680, 1660, 1400];
+  // Ширина = 9922 twips (175 мм)
+  const colW = [620, 1520, 4042, 680, 1660, 1400];
   const fSize = 20; // 10 пт — компактно и гарантированно помещается на 1 лист (стр. 10)
-  const pad = { top: 28, bottom: 28, left: 60, right: 60 };
+  const pad = { top: 24, bottom: 24, left: 60, right: 60 };
 
   const headers = ['№ поз.', 'Обозначение', 'Наименование', 'Кол-во', 'Габариты, мм', 'Примечание'];
   const headerRow = new TableRow({
@@ -552,12 +563,12 @@ function buildTitlePage(): (Paragraph | Table)[] {
         new TableRow({
           children: [
             new TableCell({
-              width: { size: 3200, type: WidthType.DXA },
+              width: { size: 3600, type: WidthType.DXA },
               borders: NO_CELL_BORDERS,
               children: [new Paragraph({ children: [] })],
             }),
             new TableCell({
-              width: { size: 5870, type: WidthType.DXA },
+              width: { size: 6322, type: WidthType.DXA },
               borders: NO_CELL_BORDERS,
               children: [
                 bodyPara(
@@ -867,12 +878,13 @@ function buildTocPage(): (Paragraph | Table)[] {
 }
 
 /**
- * Верхний колонтитул Секции 3: внешняя рамка по ГОСТ 2.104-2006 (20 мм слева, 5 мм сверху/справа)
- * от y = 5 мм до y = 277 мм (стыкуется с Формой 2а высотой 15 мм в нижнем колонтитуле).
+ * Верхний колонтитул Секции 3: внешняя рамка по образцу КОМПАС-3D
+ * x = 15..200 мм (185 мм), y = 7..277 мм (270 мм) — ровно по краям Формы 2а (indent -283 twips от поля 20 мм).
+ * При полях 20×15×15×15 мм даёт аккуратный отступ 5 мм со всех сторон внутри рамки.
  */
 export function buildGostOuterFrameSvg(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="794" height="1123">
-  <rect x="20" y="5" width="185" height="272" fill="none" stroke="#000000" stroke-width="0.6" />
+  <rect x="15" y="7" width="185" height="270" fill="none" stroke="#000000" stroke-width="0.75" />
 </svg>`;
 }
 
@@ -931,17 +943,24 @@ function buildGostFrameHeader(gostFramePng?: Uint8Array): Header {
 
 /**
  * Нижний колонтитул Секции 3: основная надпись по ГОСТ 2.104-2006 Форма 2а (185 × 15 мм)
- * Ширина 10489 twips, сдвиг -340 twips от FRAMED_LEFT (1474) -> начинается строго на 20 мм слева и заканчивается на 5 мм справа.
+ * Ширина 10489 twips, сдвиг -283 twips от FRAMED_LEFT (1134) -> начинается строго на 15 мм и заканчивается на 200 мм (совпадает с рамкой!).
  */
 function buildForm2aFooter(): Footer {
-  const colWidths = [397, 567, 1304, 850, 567, 6123, 681]; // сумма = 10489 twips (185 мм)
+  const colWidths = [410, 560, 1480, 960, 590, 5809, 680]; // сумма = 10489 twips (185 мм)
   const rowHeight = { value: 284, rule: 'exact' as const }; // 5 мм * 3 = 15 мм
-  const pad0 = { top: 10, bottom: 10, left: 20, right: 20 };
+  const pad0 = { top: 10, bottom: 10, left: 16, right: 16 };
 
-  const blankCell = (colIdx: number) =>
+  const cellBordersFor = (colIdx: number, rowIdx: number) => ({
+    top: rowIdx === 0 ? STAMP_BORDER : rowIdx === 2 ? STAMP_BORDER : STAMP_INNER_BORDER,
+    bottom: rowIdx === 2 ? STAMP_BORDER : rowIdx === 1 ? STAMP_BORDER : STAMP_INNER_BORDER,
+    left: colIdx === 0 || colIdx === 5 || colIdx === 6 ? STAMP_BORDER : STAMP_INNER_BORDER,
+    right: colIdx === 4 || colIdx === 5 || colIdx === 6 ? STAMP_BORDER : STAMP_INNER_BORDER,
+  });
+
+  const blankCell = (colIdx: number, rowIdx: number) =>
     new TableCell({
       width: { size: colWidths[colIdx], type: WidthType.DXA },
-      borders: STAMP_CELL_BORDERS,
+      borders: cellBordersFor(colIdx, rowIdx),
       margins: pad0,
       children: [new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 200 } })],
     });
@@ -949,7 +968,7 @@ function buildForm2aFooter(): Footer {
   const labelCell = (colIdx: number, text: string) =>
     new TableCell({
       width: { size: colWidths[colIdx], type: WidthType.DXA },
-      borders: STAMP_CELL_BORDERS,
+      borders: cellBordersFor(colIdx, 2),
       verticalAlign: VerticalAlign.CENTER,
       margins: pad0,
       children: [
@@ -963,18 +982,18 @@ function buildForm2aFooter(): Footer {
 
   const stampTable = new Table({
     width: { size: 10489, type: WidthType.DXA },
-    indent: { size: -340, type: WidthType.DXA }, // 1474 - 340 = 1134 twips (20 мм)
+    indent: { size: -283, type: WidthType.DXA }, // 1134 - 283 = 851 twips (15,0 мм)
     layout: TableLayoutType.FIXED,
     rows: [
       new TableRow({
         cantSplit: true,
         height: rowHeight,
         children: [
-          blankCell(0),
-          blankCell(1),
-          blankCell(2),
-          blankCell(3),
-          blankCell(4),
+          blankCell(0, 0),
+          blankCell(1, 0),
+          blankCell(2, 0),
+          blankCell(3, 0),
+          blankCell(4, 0),
           new TableCell({
             rowSpan: 3,
             width: { size: colWidths[5], type: WidthType.DXA },
@@ -991,7 +1010,12 @@ function buildForm2aFooter(): Footer {
           }),
           new TableCell({
             width: { size: colWidths[6], type: WidthType.DXA },
-            borders: STAMP_CELL_BORDERS,
+            borders: {
+              top: STAMP_BORDER,
+              bottom: STAMP_INNER_BORDER,
+              left: STAMP_BORDER,
+              right: STAMP_BORDER,
+            },
             verticalAlign: VerticalAlign.CENTER,
             margins: pad0,
             children: [
@@ -1008,15 +1032,20 @@ function buildForm2aFooter(): Footer {
         cantSplit: true,
         height: rowHeight,
         children: [
-          blankCell(0),
-          blankCell(1),
-          blankCell(2),
-          blankCell(3),
-          blankCell(4),
+          blankCell(0, 1),
+          blankCell(1, 1),
+          blankCell(2, 1),
+          blankCell(3, 1),
+          blankCell(4, 1),
           new TableCell({
             rowSpan: 2,
             width: { size: colWidths[6], type: WidthType.DXA },
-            borders: STAMP_CELL_BORDERS,
+            borders: {
+              top: STAMP_INNER_BORDER,
+              bottom: STAMP_BORDER,
+              left: STAMP_BORDER,
+              right: STAMP_BORDER,
+            },
             verticalAlign: VerticalAlign.CENTER,
             margins: pad0,
             children: [
@@ -1043,8 +1072,8 @@ function buildForm2aFooter(): Footer {
         children: [
           labelCell(0, 'Изм.'),
           labelCell(1, 'Лист'),
-          labelCell(2, '№ докум.'),
-          labelCell(3, 'Подп.'),
+          labelCell(2, '№ документа'),
+          labelCell(3, 'Подпись'),
           labelCell(4, 'Дата'),
         ],
       }),
@@ -1057,7 +1086,6 @@ function buildForm2aFooter(): Footer {
 }
 
 export interface DiagramImagesInput {
-  workshopPlanPng?: Uint8Array;
   rollerSketchPng?: Uint8Array;
   rollerIllustrationPng?: Uint8Array;
   transmissionNodesPng?: Uint8Array;
@@ -1113,7 +1141,6 @@ function figureCaption(num: number, title: string): Paragraph {
 
 export function buildT170Document(diagrams?: DiagramImagesInput): Document {
   const transmissionSvg = buildTransmissionNodesSvg();
-  const workshopSvg = buildWorkshopPlanSvg();
   const rollerIllustrationSvg = buildRollerIllustrationSvg();
   const rollerSvg = buildRollerSketchSvg();
 
@@ -1161,9 +1188,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         n.typicalDefects,
         n.laborSharePct,
       ]),
-      [620, 2100, 2500, 3545, 1100],
+      [620, 2100, 2500, 3602, 1100],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER],
-      { fontSize: SIZE_COMPACT, padY: 36 },
+      { fontSize: SIZE_COMPACT, padY: 32 },
     ),
 
     // Страница 6 — Рисунок 1 + 1.2
@@ -1210,9 +1237,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         ]),
         ['—', 'ИТОГО по участку', 100, '35 000', 'Участок ремонта трансмиссии Т-170'],
       ],
-      [700, 3565, 1100, 1800, 2700],
+      [700, 3622, 1100, 1800, 2700],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.RIGHT, AlignmentType.LEFT],
-      { fontSize: SIZE_COMPACT, padY: 36 },
+      { fontSize: SIZE_COMPACT, padY: 32 },
     ),
 
     // Страница 7 — 1.3
@@ -1340,9 +1367,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         ]),
         ['ИТОГО', 'Всего работающих на участке', '—', 21, 24],
       ],
-      [2300, 3965, 900, 1350, 1350],
+      [2300, 4022, 900, 1350, 1350],
       [AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.CENTER],
-      { fontSize: SIZE_COMPACT, padY: 36 },
+      { fontSize: SIZE_COMPACT, padY: 32 },
     ),
 
     // Страница 9 — 1.5 расчёт
@@ -1396,7 +1423,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     bulletItem('Узловая и общая сборка муфт сцепления, коробок передач, задних мостов и бортовых редукторов с контролем зазоров и натягов.'),
     bulletItem('Стендовая обкатка под нагрузкой и приёмочный контроль на стендах КИ-5278 и КИ-4810 (проверка шума, нагрева, герметичности уплотнений и лёгкости переключения передач), окраска в камере КО-1600 и передача на склад готовых агрегатов.'),
 
-    // Страница 12 — 2.2 + Рисунок 2
+    // Страница 12 — 2.2 (без дублирующего рисунка планировки — план вынесен на Лист 1 А1)
     subHeading('2.2', 'Расчёт площади участка и обоснование строительных параметров', true),
     bodyPara(
       `Суммарная площадь в плане, занимаемая оборудованием и верстаками по таблице 4, составляет Fоб = ${T170_TOTAL_EQUIPMENT_AREA.toFixed(2)} м². Ориентировочная производственная площадь участка рассчитывается по формуле:`,
@@ -1420,16 +1447,11 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     bodyPara(
       'С учётом стандартной строительной сетки колонн производственных зданий (шаг колонн 6 м, пролёт 12 м) принимается помещение размером 24 × 12 м, что обеспечивает фактическую площадь Fприн = 288 м² (фактический коэффициент использования площади Kп.факт = 288 / 65,18 = 4,42, что находится в пределах нормы 3,5…4,5). Высота помещения до низа несущих конструкций ферм — 6,0 м.',
     ),
-    makeDiagramParagraph(
-      diagrams?.workshopPlanPng,
-      workshopSvg,
-      580,
-      330,
-      'Планировка участка по ремонту узлов трансмиссии трактора Т-170',
+    bodyPara(
+      'Компоновочное решение, расстановка 29 единиц технологического и подъёмно-транспортного оборудования, экспликация производственных отделений и технико-экономические показатели участка представлены на листе 1 графической части (формат А1, масштаб 1:50).',
     ),
-    figureCaption(2, 'Планировка участка по ремонту узлов трансмиссии трактора Т-170 (24 × 12 м)'),
 
-    // Страница 13 — РАЗДЕЛ 3 и 3.1 + Рисунок 3 (общий вид детали по образцу 0006.pdf)
+    // Страница 13 — РАЗДЕЛ 3 и 3.1 + Рисунок 2 (общий вид детали по образцу 0006.pdf)
     sectionHeading('3', 'ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', true),
 
     subHeading('3.1', 'Назначение, условия работы и характеристика детали'),
@@ -1437,7 +1459,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       `Опорный каток гусеничного движителя (обозначение ${T170_PROJECT.partNumber}) воспринимает массу трактора Т-170 и передаёт её через гусеничную цепь на грунт, обеспечивая плавное перекатывание остова машины. В процессе эксплуатации каток испытывает высокие удельные контактные давления, ударные нагрузки от неровностей пути, а также интенсивный абразивный износ в среде грунта, песка и влаги.`,
     ),
     bodyPara(
-      `Деталь представляет собой фасонную стальную отливку-тело вращения с двубортным ободом и ступицей с посадочными гнёздами под конические роликовые подшипники. Материал детали — ${T170_PROJECT.partMaterial}, масса катка — ${T170_PROJECT.partMassKg} кг. Рабочая поверхность катания обода диаметром Ø210h11 мм подвергается поверхностной закалке ТВЧ до твёрдости 45…52 HRC. Общий вид детали и расположение восстанавливаемых элементов показаны на рисунке 3.`,
+      `Деталь представляет собой фасонную стальную отливку-тело вращения с двубортным ободом и ступицей с посадочными гнёздами под конические роликовые подшипники. Материал детали — ${T170_PROJECT.partMaterial}, масса катка — ${T170_PROJECT.partMassKg} кг. Рабочая поверхность катания обода диаметром Ø210h11 мм подвергается поверхностной закалке ТВЧ до твёрдости 45…52 HRC. Общий вид детали и расположение восстанавливаемых элементов показаны на рисунке 2.`,
     ),
     makeDiagramParagraph(
       diagrams?.rollerIllustrationPng,
@@ -1446,9 +1468,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       235,
       'Общий вид детали Опорный каток 50-21-147СП',
     ),
-    figureCaption(3, 'Общий вид и основные конструктивные элементы опорного катка 50-21-147СП'),
+    figureCaption(2, 'Общий вид и основные конструктивные элементы опорного катка 50-21-147СП'),
 
-    // Страница 14 — Рисунок 4 (ремонтный эскиз) + вводная к дефектации
+    // Страница 14 — Рисунок 3 (ремонтный эскиз) + вводная к дефектации
     makeDiagramParagraph(
       diagrams?.rollerSketchPng,
       rollerSvg,
@@ -1457,10 +1479,12 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       'Ремонтный эскиз опорного катка гусеничного движителя',
       true,
     ),
-    figureCaption(4, 'Ремонтный чертёж (эскиз) опорного катка 50-21-147СП с указанием дефектов 1…5'),
-    bodyPara(
-      'При поступлении опорного катка в капитальный ремонт основным лимитирующим дефектом является радиальный износ беговой дорожки обода Ø210h11 и боковой износ направляющих реборд (размер 98^{+0,87} мм) в результате абразивного трения о звенья гусеничной цепи. Сопутствующими дефектами выступают износ посадочных гнёзд подшипников Ø130H7, срыв резьбы крепёжных отверстий крышки М12-6H и забоины конической фаски под торцовое уплотнение.',
-    ),
+    figureCaption(3, 'Ремонтный чертёж (эскиз) опорного катка 50-21-147СП с указанием дефектов 1…5'),
+    bodyPara([
+      run('При поступлении опорного катка в капитальный ремонт основным лимитирующим дефектом является радиальный износ беговой дорожки обода Ø210h11 и боковой износ направляющих реборд (размер 98'),
+      run('+0,87', { sup: true }),
+      run(' мм) в результате абразивного трения о звенья гусеничной цепи. Сопутствующими дефектами выступают износ посадочных гнёзд подшипников Ø130H7, срыв резьбы крепёжных отверстий крышки М12-6H и забоины конической фаски под торцовое уплотнение.'),
+    ]),
 
     // Страница 15 — 3.2 + Таблица 5
     subHeading('3.2', 'Анализ основных дефектов и выбор способов восстановления', true),
@@ -1478,9 +1502,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         d.controlMethod,
         d.restorationMethod,
       ]),
-      [620, 2100, 1250, 1250, 1600, 3045],
+      [620, 2100, 1250, 1250, 1600, 3102],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT],
-      { fontSize: SIZE_COMPACT, padY: 36 },
+      { fontSize: SIZE_COMPACT, padY: 32 },
     ),
 
     // Страница 16 — 3.3 + Таблица 6
@@ -1509,9 +1533,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
           totalRouteTk.toFixed(1),
         ],
       ],
-      [680, 2800, 2100, 2505, 840, 940],
+      [680, 2800, 2100, 2562, 840, 940],
       [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT],
-      { fontSize: 20, padY: 30 },
+      { fontSize: 20, padY: 28 },
     ),
 
     // Страница 17 — 3.4 часть 1 (Операция 020)
@@ -1568,7 +1592,11 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
 
     // Страница 18 — 3.4 часть 2 (Операция 025)
     bodyPara(
-      '2) Операция 025 — Токарная чистовая обработка наплавленного обода до размера Ø210h11 мм и подрезка внутренних торцов реборд до ширины 98^{+0,87} мм на станке 16К20 резцами с пластинами Т15К6.',
+      [
+        run('2) Операция 025 — Токарная чистовая обработка наплавленного обода до размера Ø210h11 мм и подрезка внутренних торцов реборд до ширины 98'),
+        run('+0,87', { sup: true }),
+        run(' мм на станке 16К20 резцами с пластинами Т15К6.'),
+      ],
       { indent: true, pageBreakBefore: true },
     ),
     bodyPara(
@@ -1706,9 +1734,9 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         ['Суммарная установленная мощность технологического оборудования', 'кВт', totalEquipPower.toFixed(1)],
         ['Штучно-калькуляционное время восстановления опорного катка', 'мин', totalRouteTk.toFixed(1)],
       ],
-      [6265, 1800, 1800],
+      [6322, 1800, 1800],
       [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.RIGHT],
-      { fontSize: SIZE_COMPACT, padY: 36 },
+      { fontSize: SIZE_COMPACT, padY: 34 },
     ),
 
     // Страница 23 — СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ
@@ -1725,8 +1753,8 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
 
   const doubleBorder = {
     style: BorderStyle.DOUBLE,
-    size: 6,
-    space: 28,
+    size: 10,
+    space: 24,
     color: '000000',
   };
 
@@ -1771,10 +1799,10 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
           page: {
             size: { width: PAGE_W, height: PAGE_H },
             margin: {
-              top: TITLE_MARGIN_TB,
-              bottom: TITLE_MARGIN_TB,
-              left: TITLE_MARGIN_LR,
-              right: TITLE_MARGIN_LR,
+              top: TITLE_MARGIN_T,
+              bottom: TITLE_MARGIN_B,
+              left: TITLE_MARGIN_L,
+              right: TITLE_MARGIN_R,
             },
             borders: {
               pageBorders: {
@@ -1796,8 +1824,8 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
           page: {
             size: { width: PAGE_W, height: PAGE_H },
             margin: {
-              top: ASSIGN_MARGIN_TB,
-              bottom: ASSIGN_MARGIN_TB,
+              top: ASSIGN_MARGIN_T,
+              bottom: ASSIGN_MARGIN_B,
               left: ASSIGN_MARGIN_L,
               right: ASSIGN_MARGIN_R,
             },
@@ -1875,20 +1903,17 @@ async function svgToPngBytes(
 
 export async function downloadT170Docx(): Promise<void> {
   const [
-    workshopPlanPng,
     rollerSketchPng,
     rollerIllustrationPng,
     transmissionNodesPng,
     gostFramePng,
   ] = await Promise.all([
-    svgToPngBytes(buildWorkshopPlanSvg(), 1760, 1000),
     svgToPngBytes(buildRollerSketchSvg(), 1680, 960),
     svgToPngBytes(buildRollerIllustrationSvg(), 1640, 680),
     svgToPngBytes(buildTransmissionNodesSvg(), 1720, 720),
     svgToPngBytes(buildGostOuterFrameSvg(), 1240, 1754, true),
   ]);
   const doc = buildT170Document({
-    workshopPlanPng,
     rollerSketchPng,
     rollerIllustrationPng,
     transmissionNodesPng,

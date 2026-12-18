@@ -24,6 +24,32 @@ export interface GostTextProps {
   className?: string;
 }
 
+function normalizeGostString(value: string): string {
+  return value.replace(/[Øø]/g, '⌀').replace(/×/g, 'x');
+}
+
+function normalizeGostChildren(node: React.ReactNode): React.ReactNode {
+  if (typeof node === 'string') return normalizeGostString(node);
+  if (Array.isArray(node)) return node.map((child) => normalizeGostChildren(child));
+  if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.props.children !== undefined) {
+    return React.cloneElement(node, undefined, normalizeGostChildren(node.props.children));
+  }
+  return node;
+}
+
+function extractPlainText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') {
+    return normalizeGostString(String(node));
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractPlainText).join('');
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.props.children !== undefined) {
+    return extractPlainText(node.props.children);
+  }
+  return '';
+}
+
 /**
  * Renders GOST 2.304-81 Type B text using local gost_B_italic.ttf calibrated to exact
  * GOST uppercase letter height (h, mm) and condensed width matching KOMPAS-3D prints.
@@ -43,10 +69,8 @@ export const GostText: React.FC<GostTextProps> = ({
   letterSpacing,
   className,
 }) => {
-  const plainText =
-    typeof children === 'string' || typeof children === 'number'
-      ? String(children)
-      : '';
+  const normalizedChildren = normalizeGostChildren(children);
+  const plainText = extractPlainText(normalizedChildren);
   const emSize = getEmFontSize(size);
   const effectiveScaleX = computeHorizontalScale(plainText, size, maxWidth, scaleX);
 
@@ -86,7 +110,7 @@ export const GostText: React.FC<GostTextProps> = ({
       letterSpacing={letterSpacing}
       className={className}
     >
-      {children}
+      {normalizedChildren}
     </text>
   );
 };

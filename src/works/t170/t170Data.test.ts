@@ -15,6 +15,7 @@ import {
 import {
   T170_PLAN_ZONE_EXPLICATION,
   T170_SPEC_GROUPED_ENTRIES,
+  T170_TECH_REQ_LINES,
 } from './t170A1Layout';
 import { buildT170A1PdfBuffer } from './buildA1Pdf';
 import { buildT170Document } from './generateT170Docx';
@@ -74,6 +75,11 @@ test('Time funds, staffing, grouped equipment specification, and zone explicatio
   assert.equal(groupedItems.length, 18);
   assert.equal(groupedHeaders.length, 9);
   assert.equal(T170_PLAN_ZONE_EXPLICATION.length, 7);
+
+  const techJoined = T170_TECH_REQ_LINES.join(' ');
+  for (let i = 1; i <= 7; i++) {
+    assert.ok(techJoined.includes(`${i}. `), `Missing tech requirement item ${i}`);
+  }
 });
 
 test('Support roller defectation (with KKS columns) and route calculations sum correctly', () => {
@@ -82,8 +88,12 @@ test('Support roller defectation (with KKS columns) and route calculations sum c
     assert.ok(d.byDrawing.length > 0);
     assert.ok(d.newDim.length > 0);
     assert.ok(d.usedPermissible.length > 0);
+    assert.ok(!/[\^_]\{/.test(JSON.stringify(d)), `Raw brace tolerance found in defect ${d.defectNum}`);
   }
   assert.equal(ROLLER_ROUTE.length, 9);
+  for (const op of ROLLER_ROUTE) {
+    assert.ok(!/[\^_]\{/.test(op.opName), `Raw brace tolerance found in op ${op.opNum}`);
+  }
   const totalPieceCalc = Number(
     ROLLER_ROUTE.reduce((s, op) => s + op.tPieceCalcMin, 0).toFixed(1),
   );

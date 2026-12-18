@@ -139,17 +139,12 @@ export const T170_PLAN_ZONE_EXPLICATION: Array<{ num: string; name: string; area
  */
 export const T170_TECH_REQ_LINES: string[] = [
   '1. Материал детали — сталь 45Л ГОСТ 977-88, масса 48,5 кг.',
-  '2. Поверхность катания Ø210h11 и внутренние торцы реборд',
-  '   (размер 98+0,87) наплавить проволокой Нп-30ХГСА ГОСТ 10543-98',
-  '   под флюсом АН-348А на установке УД-209.',
-  '3. После чистовой токарной обработки поверхность катания',
-  '   закалить ТВЧ до твёрдости 45...52 HRC на глубину 2,5...3,5 мм.',
-  '4. Биение поверхности катания Ø210h11 относительно оси',
-  '   отверстий Ø130H7 не более 0,15 мм.',
-  '5. Посадочные гнезда Ø130H7 расточить и шлифовать;',
-  '   резьбовые отверстия М12-6H (8 отв.) заварить и перенарезать.',
-  '6. Неуказанные предельные отклонения размеров по H14, h14,',
-  '   ±IT14/2 (ГОСТ 30893.1-2002).',
+  '2. Поверхность катания Ø210h11 и внутренние торцы реборд (размер 98+0,87)',
+  '   наплавить проволокой Нп-30ХГСА ГОСТ 10543-98 под флюсом АН-348А на УД-209.',
+  '3. После чистовой обработки поверхность катания закалить ТВЧ до 45...52 HRC на глубину 2,5...3,5 мм.',
+  '4. Биение поверхности катания Ø210h11 относительно оси отверстий Ø130H7 не более 0,15 мм.',
+  '5. Посадочные гнезда Ø130H7 расточить и шлифовать; отверстия М12-6H (8 отв.) заварить и перенарезать.',
+  '6. Неуказанные предельные отклонения размеров по H14, h14, ±IT14/2 (ГОСТ 30893.1-2002).',
   '7. Шероховатость необрабатываемых поверхностей — Ra 6,3.',
 ];
 
@@ -182,41 +177,178 @@ export const T170_PLAN_GEOMETRY = {
   ] as Array<[number, number]>,
 };
 
+export const T170_SHEET2_SPLIT = {
+  // Рамка А1: x=20..836 (816 мм), y=5..589 (584 мм) -> 4 равные части 408 × 292 мм (как на образце)
+  frameX: 20,
+  frameY: 5,
+  frameW: 816,
+  frameH: 584,
+  midX: 428,
+  midY: 297,
+  quadW: 408,
+  quadH: 292,
+};
+
 export const T170_ROLLER_GEOMETRY = {
-  // Координаты на Листе 2 (верхняя левая зона А, масштаб 1:1)
-  rx: 128, // центр главного вида (ширина 166 мм: x=45..211)
-  ry: 152, // ось катка (высота 246 мм: y=29..275)
-  sideCx: 356, // центр вида слева (Ø246 мм: x=233..479)
-  sideCy: 152,
-  halfW: 83, // 166 / 2
-  halfGroove: 49, // 98 / 2
-  rFlange: 123, // Ø246
-  rTread: 105, // Ø210
-  rCone: 73, // Ø146
-  rBore: 65, // Ø130
-  rInner: 43, // Ø86
-  boreDepth: 46,
-  chamferLen: 10,
-  boltRadius: 84, // Ø168 делительная окружность (8 отв. М12-6H)
-  boltDepth: 18,
-  boltMinorHalf: 5.1, // Ø10.2 сверление
-  boltMajorHalf: 6.0, // М12
+  // Координаты в левой верхней части Q1 (x=20..428, y=5..297; масштаб М 1:1,25 -> k=0.8)
+  scaleFactor: 0.8,
+  scaleLabel: '1:1,25',
+  rx: 116.4, // центр главного вида (ширина 166*0.8=132.8 мм: x=50..182.8)
+  ry: 126, // ось катка (высота 246*0.8=196.8 мм: y=27.6..224.4)
+  sideCx: 320, // центр вида слева (Ø246*0.8=196.8 мм: x=221.6..418.4, y=27.6..224.4)
+  sideCy: 126,
+  halfW: 83 * 0.8, // 66.4
+  halfGroove: 49 * 0.8, // 39.2
+  rFlange: 123 * 0.8, // 98.4 (Ø246)
+  rTread: 105 * 0.8, // 84.0 (Ø210)
+  rCone: 73 * 0.8, // 58.4 (Ø146)
+  rBore: 65 * 0.8, // 52.0 (Ø130)
+  rInner: 43 * 0.8, // 34.4 (Ø86)
+  boreDepth: 46 * 0.8, // 36.8
+  chamferLen: 10 * 0.8, // 8.0
+  boltRadius: 84 * 0.8, // 67.2 (Ø168 делительная окружность)
+  boltDepth: 18 * 0.8, // 14.4
+  boltMinorHalf: 5.1 * 0.8, // 4.08
+  boltMajorHalf: 6.0 * 0.8, // 4.8
   boltCount: 8,
 };
 
-export interface MkRowEntry {
+export interface RollerMkRow {
   rowNum: string;
-  marker: 'А' | 'Б' | 'О' | 'Т' | '';
-  // Для строки А: цех, уч, рм, опер, код_и_наименование, документ, нормативные графы
-  // Для строки Б: оборудование и режимы (СМ/ПР/Р/УТ/КР/КОИД/ЕН/ОП/Кшт/Тп.з/Тшт)
-  // Для О / Т: текст перехода или оснастки
-  leftText: string;
+  marker: 'А' | 'Б' | 'О' | 'Т' | 'М' | '';
   shop?: string;
   sector?: string;
   workplace?: string;
   opNum?: string;
+  mainText: string;
   docCode?: string;
-  koefSh?: string;
-  tpz?: string;
-  tsht?: string;
+  equipMeta?: string[];
+}
+
+export const T170_STAMP_COLS = [12, 12, 18, 12, 28, 38, 22, 22, 18, 18, 18, 110, 80]; // сумма = 408 мм
+
+export const T170_KKS_LAYOUT = {
+  w: 408,
+  h: 292,
+  stampH: 18, // 3 × 6 мм
+  hdrH: 22,
+  rowsCount: 17,
+  rowH: 14, // 17 × 14 = 238 мм -> 18 + 22 + 238 = 278 мм
+  footerH: 14, // 278..292 мм
+  cols: [0, 18, 86, 174, 208, 242, 276, 408],
+};
+
+export const T170_MK_LAYOUT = {
+  w: 408,
+  h: 292,
+  topStripH: 18, // Лист 1: Дубл./Взам./Подпись + Изм./Лист/Докум./Подп./Дата
+  stampH: 18, // 3 × 6 мм
+  hdrH: 21, // А(7) + Б(7) + К/М(7)
+  footerH: 14, // 278..292 мм
+  sheet1RowsCount: 20, // строки 01..20 (y=57..278, h=221 -> 11.05 мм)
+  sheet2RowsCount: 26, // строки 21..46 (y=39..278, h=239 -> 9.19 мм)
+  xMarker: 10,
+  xNum: 20,
+  xShop: 32,
+  xSector: 44,
+  xRm: 56,
+  xOp: 72,
+  xNameEnd: 216,
+  normWidths: [14, 14, 14, 14, 14, 18, 16, 16, 22, 24, 26], // сумма = 192 мм
+  normLabels: ['СМ', 'ПР', 'Р', 'УТ', 'КР', 'КОИД', 'ЕН', 'ОП', 'Кшт', 'Тп.з', 'Тшт'],
+  kmWidths: [36, 36, 38, 40, 42], // сумма = 192 мм
+  kmLabels: ['ОПП', 'ЕВ', 'ЕН', 'КИ', 'Нрасх'],
+};
+
+const OP_SHORT_NAMES: Record<string, string> = {
+  '005': 'Очистная (мойка детали)',
+  '010': 'Дефектовочная (контроль)',
+  '015': 'Токарная предварительная',
+  '020': 'Автоматическая наплавка',
+  '025': 'Токарная чистовая',
+  '030': 'Термическая (закалка ТВЧ)',
+  '035': 'Расточно-шлифовальная',
+  '040': 'Сварочно-сверлильная',
+  '045': 'Контрольная ОТК',
+};
+
+export function buildRollerMkSheets(
+  route: ReadonlyArray<{
+    opNum: string;
+    opName: string;
+    equipment: string;
+    tooling: string;
+    tMainMin: number;
+    tPieceCalcMin: number;
+  }>,
+  designation: string,
+): { sheet1: RollerMkRow[]; sheet2: RollerMkRow[] } {
+  const all: RollerMkRow[] = [];
+  let num = 1;
+  const fmt = (n: number) => String(n).padStart(2, '0');
+
+  // Строка 01 — К/М (деталь и материал)
+  all.push({
+    rowNum: fmt(num++),
+    marker: 'М',
+    mainText: `${T170_PROJECT.partName} ${T170_PROJECT.partNumber} · ${T170_PROJECT.partMaterial}`,
+    equipMeta: ['1', 'кг', '48,5', '0,82', '48,5'],
+  });
+
+  route.forEach((op, idx) => {
+    const rmNum = String(idx + 1).padStart(2, '0');
+    all.push({
+      rowNum: fmt(num++),
+      marker: 'А',
+      shop: '01',
+      sector: '02',
+      workplace: rmNum,
+      opNum: op.opNum,
+      mainText: OP_SHORT_NAMES[op.opNum] ?? op.opName,
+      docCode: `${designation} / ${op.opNum}`,
+    });
+    all.push({
+      rowNum: fmt(num++),
+      marker: 'Б',
+      mainText: op.equipment,
+      equipMeta: [
+        '1',
+        '—',
+        '1',
+        '1',
+        '1',
+        '1',
+        'шт',
+        '1',
+        '1',
+        op.tMainMin.toFixed(1).replace('.', ','),
+        op.tPieceCalcMin.toFixed(1).replace('.', ','),
+      ],
+    });
+    all.push({
+      rowNum: fmt(num++),
+      marker: 'О',
+      mainText: op.opName,
+    });
+    all.push({
+      rowNum: fmt(num++),
+      marker: 'Т',
+      mainText: `Оснастка: ${op.tooling}`,
+    });
+    if (idx < route.length - 1 && num !== 21) {
+      all.push({ rowNum: fmt(num++), marker: '', mainText: '' });
+    } else if (idx === 3) {
+      // На границе 20 -> 21 пустая строка будет строкой 21 на листе 2
+      all.push({ rowNum: fmt(num++), marker: '', mainText: '' });
+    }
+  });
+
+  while (all.length < 46) {
+    all.push({ rowNum: fmt(num++), marker: '', mainText: '' });
+  }
+
+  return {
+    sheet1: all.slice(0, 20),
+    sheet2: all.slice(20, 46),
+  };
 }

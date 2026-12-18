@@ -10,8 +10,14 @@ import {
   T170_PROJECT,
 } from '../works/t170/t170Data';
 import {
+  T170_KKS_LAYOUT,
+  T170_MK_LAYOUT,
   T170_ROLLER_GEOMETRY,
+  T170_SHEET2_SPLIT,
+  T170_STAMP_COLS,
   T170_TECH_REQ_LINES,
+  buildRollerMkSheets,
+  type RollerMkRow,
 } from '../works/t170/t170A1Layout';
 import { Form1TitleBlock, GostSheetFrame } from './GostFrame';
 import { GostText } from './GostText';
@@ -24,7 +30,7 @@ const SLANT = -14; // Наклон шрифта КОМПАС-3D ГОСТ Тип 
 
 function computePolygonHatch45(
   pts: Array<[number, number]>,
-  step = 3.2,
+  step = 2.8,
 ): Array<[number, number, number, number]> {
   let minC = Infinity;
   let maxC = -Infinity;
@@ -78,10 +84,10 @@ function wrapTextLines(text: string, maxChars: number): string[] {
 
 const RoughnessMark: React.FC<{ x: number; y: number; label: string }> = ({ x, y, label }) => (
   <g>
-    <line x1={x - 2.2} y1={y - 3.8} x2={x} y2={y} stroke="#000000" strokeWidth={GOST_STROKES.thin} />
-    <line x1={x} y1={y} x2={x + 4.4} y2={y - 7.6} stroke="#000000" strokeWidth={GOST_STROKES.thin} />
-    <line x1={x + 4.4} y1={y - 7.6} x2={x + 15.5} y2={y - 7.6} stroke="#000000" strokeWidth={GOST_STROKES.thin} />
-    <GostText x={x + 10.2} y={y - 10.2} size={3.1} maxWidth={12} slant={SLANT}>
+    <line x1={x - 1.8} y1={y - 3.2} x2={x} y2={y} stroke="#000000" strokeWidth={GOST_STROKES.thin} />
+    <line x1={x} y1={y} x2={x + 3.6} y2={y - 6.2} stroke="#000000" strokeWidth={GOST_STROKES.thin} />
+    <line x1={x + 3.6} y1={y - 6.2} x2={x + 13.0} y2={y - 6.2} stroke="#000000" strokeWidth={GOST_STROKES.thin} />
+    <GostText x={x + 8.4} y={y - 8.4} size={2.7} maxWidth={10.5} slant={SLANT}>
       {label}
     </GostText>
   </g>
@@ -118,29 +124,295 @@ const ArrowV: React.FC<{ x: number; y1: number; y2: number; oneEnd?: boolean }> 
   />
 );
 
-interface MkLineRow {
-  rowNum: string;
-  marker: 'А' | 'Б' | 'О' | 'Т' | 'М' | '';
-  shop?: string;
-  sector?: string;
-  workplace?: string;
-  opNum?: string;
-  mainText: string;
-  docCode?: string;
-  equipMeta?: string[]; // 11 norm cols in Б or 5 cols in М
-  isHeaderLike?: boolean;
-}
+/**
+ * Единый верхний штамп по образцу ККС / МК (КОМПАС-3D): 3 строки × 6 мм = 18 мм, ширина 408 мм.
+ * Без шапки «Должность/Фамилия», без подписей и дат (только пустые графы).
+ */
+const TechCardTopStamp: React.FC<{
+  y: number;
+  designation: string;
+}> = ({ y, designation }) => {
+  const S = GOST_STROKES.thick;
+  const T = GOST_STROKES.thin;
+  const cols = T170_STAMP_COLS;
+  const totalW = 408;
+  const h = 18;
+  const xPos: number[] = [];
+  let acc = 0;
+  for (const w of cols) {
+    xPos.push(acc);
+    acc += w;
+  }
 
-const OP_SHORT_NAMES: Record<string, string> = {
-  '005': 'Очистная (мойка детали)',
-  '010': 'Дефектовочная (контроль)',
-  '015': 'Токарная предварительная',
-  '020': 'Автоматическая наплавка',
-  '025': 'Токарная чистовая',
-  '030': 'Термическая (закалка ТВЧ)',
-  '035': 'Расточно-шлифовальная',
-  '040': 'Сварочно-сверлильная',
-  '045': 'Контрольная ОТК',
+  return (
+    <g transform={`translate(0, ${y})`}>
+      <rect x={0} y={0} width={totalW} height={h} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+      {/* 2 горизонтальные тонкие линии (3 строки по 6 мм) только до колонки Обозначение (x=218) */}
+      <line x1={0} y1={6} x2={xPos[11]} y2={6} stroke="#000000" strokeWidth={T} />
+      <line x1={0} y1={12} x2={xPos[11]} y2={12} stroke="#000000" strokeWidth={T} />
+      {/* Вертикальные разделители */}
+      {xPos.slice(1).map((vx, idx) => (
+        <line
+          key={`ts-v-${idx}`}
+          x1={vx}
+          y1={0}
+          x2={vx}
+          y2={h}
+          stroke="#000000"
+          strokeWidth={idx === 10 || idx === 11 ? S : T}
+        />
+      ))}
+      <GostText x={xPos[4] + 2} y={3} size={2.7} anchor="start" maxWidth={24} slant={SLANT}>Разраб.</GostText>
+      <GostText x={xPos[4] + 2} y={9} size={2.7} anchor="start" maxWidth={24} slant={SLANT}>Пров.</GostText>
+      <GostText x={xPos[4] + 2} y={15} size={2.7} anchor="start" maxWidth={24} slant={SLANT}>Н. Контр.</GostText>
+      <GostText x={xPos[5] + 2} y={3} size={2.9} anchor="start" maxWidth={34} slant={SLANT}>
+        {T170_PROJECT.studentShort}
+      </GostText>
+      <GostText x={xPos[5] + 2} y={9} size={2.9} anchor="start" maxWidth={34} slant={SLANT}>
+        {T170_PROJECT.reviewerShort}
+      </GostText>
+      <GostText x={xPos[11] + cols[11] / 2} y={9} size={4.2} maxWidth={102} slant={SLANT}>
+        {designation}
+      </GostText>
+      <GostText x={xPos[12] + cols[12] / 2} y={9} size={4.2} maxWidth={74} slant={SLANT}>
+        {`${T170_PROJECT.institution} гр. ${T170_PROJECT.group}`}
+      </GostText>
+    </g>
+  );
+};
+
+/**
+ * Повторяющаяся 3-строчная шапка таблицы МК (ГОСТ 3.1118-82): А / Б / К/М, высота 21 мм.
+ */
+const MkTableHeader: React.FC<{ y: number }> = ({ y }) => {
+  const S = GOST_STROKES.thick;
+  const T = GOST_STROKES.thin;
+  const L = T170_MK_LAYOUT;
+
+  return (
+    <g transform={`translate(0, ${y})`}>
+      <rect x={0} y={0} width={L.w} height={L.hdrH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+      <line x1={0} y1={7} x2={L.w} y2={7} stroke="#000000" strokeWidth={T} />
+      <line x1={0} y1={14} x2={L.w} y2={14} stroke="#000000" strokeWidth={T} />
+      <line x1={L.xMarker} y1={0} x2={L.xMarker} y2={L.hdrH} stroke="#000000" strokeWidth={T} />
+      <line x1={L.xNum} y1={0} x2={L.xNum} y2={L.hdrH} stroke="#000000" strokeWidth={T} />
+      <line x1={L.xNameEnd} y1={0} x2={L.xNameEnd} y2={L.hdrH} stroke="#000000" strokeWidth={T} />
+
+      {/* Строка А */}
+      {[L.xShop, L.xSector, L.xRm, L.xOp].map((cx) => (
+        <line key={`mha-${cx}`} x1={cx} y1={0} x2={cx} y2={7} stroke="#000000" strokeWidth={T} />
+      ))}
+      <GostText x={L.xMarker / 2} y={3.5} size={2.6} slant={SLANT}>А</GostText>
+      <GostText x={L.xNum + 6} y={3.5} size={2.4} slant={SLANT}>цех</GostText>
+      <GostText x={L.xShop + 6} y={3.5} size={2.4} slant={SLANT}>уч.</GostText>
+      <GostText x={L.xSector + 6} y={3.5} size={2.4} slant={SLANT}>РМ</GostText>
+      <GostText x={L.xRm + 8} y={3.5} size={2.4} slant={SLANT}>Опер.</GostText>
+      <GostText x={(L.xOp + L.xNameEnd) / 2} y={3.5} size={2.6} maxWidth={140} slant={SLANT}>
+        Код, наименование операции
+      </GostText>
+      <GostText x={(L.xNameEnd + L.w) / 2} y={3.5} size={2.6} maxWidth={184} slant={SLANT}>
+        Обозначение документа
+      </GostText>
+
+      {/* Строка Б */}
+      <GostText x={L.xMarker / 2} y={10.5} size={2.6} slant={SLANT}>Б</GostText>
+      <GostText x={(L.xNum + L.xNameEnd) / 2} y={10.5} size={2.6} maxWidth={188} slant={SLANT}>
+        Код, наименование оборудования
+      </GostText>
+      {(() => {
+        let acc = L.xNameEnd;
+        return L.normLabels.map((lbl, idx) => {
+          const wCol = L.normWidths[idx];
+          const cx = acc + wCol / 2;
+          const lineX = acc;
+          acc += wCol;
+          return (
+            <g key={`mhb-${lbl}`}>
+              {idx > 0 && <line x1={lineX} y1={7} x2={lineX} y2={14} stroke="#000000" strokeWidth={T} />}
+              <GostText x={cx} y={10.5} size={2.3} maxWidth={wCol - 1.2} slant={SLANT}>
+                {lbl}
+              </GostText>
+            </g>
+          );
+        });
+      })()}
+
+      {/* Строка К/М */}
+      <GostText x={L.xMarker / 2} y={17.5} size={2.3} slant={SLANT}>К/М</GostText>
+      <GostText x={(L.xNum + L.xNameEnd) / 2} y={17.5} size={2.5} maxWidth={188} slant={SLANT}>
+        Наименование детали, сб. единицы или материала
+      </GostText>
+      {(() => {
+        let acc = L.xNameEnd;
+        return L.kmLabels.map((lbl, idx) => {
+          const wCol = L.kmWidths[idx];
+          const cx = acc + wCol / 2;
+          const lineX = acc;
+          acc += wCol;
+          return (
+            <g key={`mhk-${lbl}`}>
+              {idx > 0 && <line x1={lineX} y1={14} x2={lineX} y2={21} stroke="#000000" strokeWidth={T} />}
+              <GostText x={cx} y={17.5} size={2.4} maxWidth={wCol - 1.5} slant={SLANT}>
+                {lbl}
+              </GostText>
+            </g>
+          );
+        });
+      })()}
+    </g>
+  );
+};
+
+const MkRowsBody: React.FC<{
+  y: number;
+  height: number;
+  rows: RollerMkRow[];
+}> = ({ y, height, rows }) => {
+  const S = GOST_STROKES.thick;
+  const T = GOST_STROKES.thin;
+  const L = T170_MK_LAYOUT;
+  const rowH = height / rows.length;
+
+  return (
+    <g transform={`translate(0, ${y})`}>
+      <rect x={0} y={0} width={L.w} height={height} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+      <line x1={L.xMarker} y1={0} x2={L.xMarker} y2={height} stroke="#000000" strokeWidth={T} />
+      <line x1={L.xNum} y1={0} x2={L.xNum} y2={height} stroke="#000000" strokeWidth={T} />
+
+      {rows.map((row, idx) => {
+        const ryPos = idx * rowH;
+        const cy = ryPos + rowH / 2;
+        const tickTop = ryPos + rowH - 1.3;
+        const tickBot = ryPos + rowH;
+        return (
+          <g key={`mkr-${row.rowNum}`}>
+            {idx > 0 && <line x1={0} y1={ryPos} x2={L.w} y2={ryPos} stroke="#000000" strokeWidth={T} />}
+            <GostText x={L.xMarker / 2} y={cy} size={2.5} slant={SLANT}>
+              {row.marker}
+            </GostText>
+            <GostText x={(L.xMarker + L.xNum) / 2} y={cy} size={2.3} slant={SLANT}>
+              {row.rowNum}
+            </GostText>
+
+            {/* Тонкие штрихи граф как на образце КОМПАС-3D (c499_mk.jpg) */}
+            {row.marker !== 'А' &&
+              row.marker !== 'Б' &&
+              row.marker !== 'М' &&
+              [L.xShop, L.xSector, L.xRm, L.xOp, L.xNameEnd].map((cx) => (
+                <line key={`tk-${idx}-${cx}`} x1={cx} y1={tickTop} x2={cx} y2={tickBot} stroke="#000000" strokeWidth={0.18} />
+              ))}
+            {row.marker !== 'Б' &&
+              row.marker !== 'М' &&
+              (() => {
+                let acc = L.xNameEnd;
+                return L.normWidths.slice(0, -1).map((wCol, ci) => {
+                  acc += wCol;
+                  return (
+                    <line key={`tn-${idx}-${ci}`} x1={acc} y1={tickTop} x2={acc} y2={tickBot} stroke="#000000" strokeWidth={0.18} />
+                  );
+                });
+              })()}
+
+            {row.marker === 'А' && (
+              <g>
+                {[L.xShop, L.xSector, L.xRm, L.xOp, L.xNameEnd].map((cx) => (
+                  <line key={`ma-${idx}-${cx}`} x1={cx} y1={ryPos} x2={cx} y2={ryPos + rowH} stroke="#000000" strokeWidth={T} />
+                ))}
+                <GostText x={(L.xNum + L.xShop) / 2} y={cy} size={2.5} slant={SLANT}>{row.shop ?? ''}</GostText>
+                <GostText x={(L.xShop + L.xSector) / 2} y={cy} size={2.5} slant={SLANT}>{row.sector ?? ''}</GostText>
+                <GostText x={(L.xSector + L.xRm) / 2} y={cy} size={2.5} slant={SLANT}>{row.workplace ?? ''}</GostText>
+                <GostText x={(L.xRm + L.xOp) / 2} y={cy} size={2.6} slant={SLANT}>{row.opNum ?? ''}</GostText>
+                <GostText x={L.xOp + 2} y={cy} size={2.6} anchor="start" maxWidth={140} slant={SLANT}>
+                  {row.mainText}
+                </GostText>
+                <GostText x={(L.xNameEnd + L.w) / 2} y={cy} size={2.5} maxWidth={184} slant={SLANT}>
+                  {row.docCode ?? ''}
+                </GostText>
+              </g>
+            )}
+
+            {row.marker === 'Б' && (
+              <g>
+                <line x1={L.xNameEnd} y1={ryPos} x2={L.xNameEnd} y2={ryPos + rowH} stroke="#000000" strokeWidth={T} />
+                <GostText x={L.xNum + 2} y={cy} size={2.6} anchor="start" maxWidth={191} slant={SLANT}>
+                  {row.mainText}
+                </GostText>
+                {(() => {
+                  let acc = L.xNameEnd;
+                  return (row.equipMeta ?? []).map((val, cIdx) => {
+                    const wCol = L.normWidths[cIdx];
+                    const cx = acc + wCol / 2;
+                    const lx = acc;
+                    acc += wCol;
+                    return (
+                      <g key={`mb-${idx}-${cIdx}`}>
+                        {cIdx > 0 && <line x1={lx} y1={ryPos} x2={lx} y2={ryPos + rowH} stroke="#000000" strokeWidth={T} />}
+                        <GostText x={cx} y={cy} size={2.35} maxWidth={wCol - 1.2} slant={SLANT}>
+                          {val}
+                        </GostText>
+                      </g>
+                    );
+                  });
+                })()}
+              </g>
+            )}
+
+            {row.marker === 'М' && (
+              <g>
+                <line x1={L.xNameEnd} y1={ryPos} x2={L.xNameEnd} y2={ryPos + rowH} stroke="#000000" strokeWidth={T} />
+                <GostText x={L.xNum + 2} y={cy} size={2.6} anchor="start" maxWidth={191} slant={SLANT}>
+                  {row.mainText}
+                </GostText>
+                {(() => {
+                  let acc = L.xNameEnd;
+                  return (row.equipMeta ?? []).map((val, cIdx) => {
+                    const wCol = L.kmWidths[cIdx];
+                    const cx = acc + wCol / 2;
+                    const lx = acc;
+                    acc += wCol;
+                    return (
+                      <g key={`mm-${idx}-${cIdx}`}>
+                        {cIdx > 0 && <line x1={lx} y1={ryPos} x2={lx} y2={ryPos + rowH} stroke="#000000" strokeWidth={T} />}
+                        <GostText x={cx} y={cy} size={2.45} maxWidth={wCol - 1.5} slant={SLANT}>
+                          {val}
+                        </GostText>
+                      </g>
+                    );
+                  });
+                })()}
+              </g>
+            )}
+
+            {(row.marker === 'О' || row.marker === 'Т') && (
+              <GostText x={L.xNum + 2} y={cy - 0.35} size={2.45} anchor="start" maxWidth={L.w - L.xNum - 4} slant={SLANT}>
+                {row.mainText}
+              </GostText>
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+const CardFooterBar: React.FC<{
+  y: number;
+  code: string;
+  title: string;
+}> = ({ y, code, title }) => {
+  const S = GOST_STROKES.thick;
+  return (
+    <g transform={`translate(0, ${y})`}>
+      <rect x={0} y={0} width={408} height={14} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+      <line x1={38} y1={0} x2={38} y2={14} stroke="#000000" strokeWidth={S} />
+      <GostText x={19} y={7} size={5.8} slant={SLANT}>
+        {code}
+      </GostText>
+      <GostText x={223} y={7} size={4.8} maxWidth={356} slant={SLANT}>
+        {title}
+      </GostText>
+    </g>
+  );
 };
 
 export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }) => {
@@ -154,6 +426,11 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
   const H = GOST_STROKES.hairline;
 
   const designation = T170_PROJECT.partDesignation; // КР 23.02.04.1370-26 КЗ
+  const split = T170_SHEET2_SPLIT;
+  const { sheet1: mkSheet1Rows, sheet2: mkSheet2Rows } = buildRollerMkSheets(
+    ROLLER_ROUTE,
+    designation,
+  );
 
   const {
     rx,
@@ -174,6 +451,7 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
     boltMinorHalf,
     boltMajorHalf,
     boltCount,
+    scaleLabel,
   } = T170_ROLLER_GEOMETRY;
 
   const xL = rx - halfW;
@@ -184,10 +462,10 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
   const upperPoly: Array<[number, number]> = [
     [xL, ry - rCone],
     [xL, ry - rFlange],
-    [xGL - 4, ry - rFlange],
+    [xGL - 3.2, ry - rFlange],
     [xGL, ry - rTread],
     [xGR, ry - rTread],
-    [xGR + 4, ry - rFlange],
+    [xGR + 3.2, ry - rFlange],
     [xR, ry - rFlange],
     [xR, ry - rCone],
     [xR - chamferLen, ry - rBore],
@@ -198,117 +476,11 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
     [xL + chamferLen, ry - rBore],
   ];
 
-  const hatchLines = computePolygonHatch45(upperPoly, 3.2);
-
-  // Зона B (ККС): x=20..486 (ширина 466), y=352..589 (высота 237)
-  const kksX = 20;
-  const kksY = 352;
-  const kksW = 466;
-  const kksStampH = 20;
-  const kksHdrH = 22;
-  const kksRowH = 13; // 15 строк * 13 = 195 мм -> 352 + 20 + 22 + 195 = 589
-  const kksRowsCount = 15;
-  const kksCols = [0, 18, 123, 218, 254, 290, 326, 466]; // сумма 466
-
-  // Зона C (МК по ГОСТ 3.1118-82): x=486..836 (ширина 350), y=5..589 (высота 584)
-  const mkX = 486;
-  const mkY = 5;
-  const mkW = 350;
-  const mkStampH = 24;
-  const mkHdrY = mkY + mkStampH; // 29
-  const mkHdrH = 21; // А(7) + Б(7) + К/М(7)
-  const mkBodyY = mkHdrY + mkHdrH; // 50
-  const mkRowH = 10.5;
-  const mkRowsCount = 50; // 50 * 10.5 = 525 -> y=575
-  const mkFooterY = mkBodyY + mkRowsCount * mkRowH; // 575..589 (14 мм)
-
-  // Построение строк МК для 9 операций маршрута восстановления катка 50-21-147СП
-  const mkRows: MkLineRow[] = (() => {
-    const out: MkLineRow[] = [];
-    let num = 1;
-    const fmt = (n: number) => String(n).padStart(2, '0');
-    out.push({
-      rowNum: fmt(num++),
-      marker: 'М',
-      mainText: `${T170_PROJECT.partName} ${T170_PROJECT.partNumber} · ${T170_PROJECT.partMaterial}`,
-      equipMeta: ['1', 'кг', '48,5', '0,82', '48,5'],
-    });
-
-    ROLLER_ROUTE.forEach((op, idx) => {
-      const rmNum = String(idx + 1).padStart(2, '0');
-      out.push({
-        rowNum: fmt(num++),
-        marker: 'А',
-        shop: '01',
-        sector: '02',
-        workplace: rmNum,
-        opNum: op.opNum,
-        mainText: OP_SHORT_NAMES[op.opNum] ?? op.opName,
-        docCode: `${designation} / ${op.opNum}`,
-      });
-      out.push({
-        rowNum: fmt(num++),
-        marker: 'Б',
-        mainText: op.equipment,
-        equipMeta: [
-          '1',
-          '—',
-          '1',
-          '1',
-          '1',
-          '1',
-          'шт',
-          '1',
-          '1',
-          op.tMainMin.toFixed(1).replace('.', ','),
-          op.tPieceCalcMin.toFixed(1).replace('.', ','),
-        ],
-      });
-      out.push({
-        rowNum: fmt(num++),
-        marker: 'О',
-        mainText: op.opName.replace('^{+0,87}', '+0,87'),
-      });
-      out.push({
-        rowNum: fmt(num++),
-        marker: 'Т',
-        mainText: `Оснастка: ${op.tooling}`,
-      });
-      if (num <= mkRowsCount - 3) {
-        out.push({
-          rowNum: fmt(num++),
-          marker: '',
-          mainText: '',
-        });
-      }
-    });
-
-    while (out.length < mkRowsCount) {
-      out.push({
-        rowNum: fmt(num++),
-        marker: '',
-        mainText: '',
-      });
-    }
-    return out.slice(0, mkRowsCount);
-  })();
-
-  // Вертикальные линии сетки МК: маркер(8), №(7), Цех(12), Уч(12), РМ(12), Опер(14) = 65; Наименование(136) -> x=201; Документ/нормы (149) -> 350
-  const mkXMarker = 8;
-  const mkXShop = 15;
-  const mkXSector = 27;
-  const mkXRm = 39;
-  const mkXOp = 51;
-  const mkXNameStart = 65;
-  const mkXNameEnd = 201; // ширина наименования = 136 мм (от 65 до 201)
-  // Правые 149 мм: для строки А = Документ(85) + 64; для строки Б = 11 колонок: 12,12,12,12,14,17,12,12,16,15,15 = 149 мм
-  const mkNormWidths = [12, 12, 12, 12, 14, 17, 12, 12, 16, 15, 15];
-  const mkNormLabels = ['СМ', 'ПР', 'Р', 'УТ', 'КР', 'КОИД', 'ЕН', 'ОП', 'Кшт', 'Тп.з', 'Тшт'];
-  // Для строки К/М правые 149 мм делятся на 5 колонок: ОПП(28), ЕВ(26), ЕН(28), КИ(32), Нрасх(35) = 149 мм
-  const mkKmWidths = [28, 26, 28, 32, 35];
-  const mkKmLabels = ['ОПП', 'ЕВ', 'ЕН', 'КИ', 'Нрасх'];
-
+  const hatchLines = computePolygonHatch45(upperPoly, 2.8);
   const boltAngles = Array.from({ length: boltCount }, (_, i) => ((i * 45 + 22.5) * Math.PI) / 180);
+
+  const K = T170_KKS_LAYOUT;
+  const ML = T170_MK_LAYOUT;
 
   return (
     <svg
@@ -344,57 +516,28 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
         offsetY={SHEET_PAPER_BLEED}
         topLeftDesignation={designation}
         showLeftMarginBoxes={true}
+        showOuterFormatBorder={false}
         showKompasWatermark={true}
       >
-        {/* Разделительные сплошные толстые линии границ Зон А, B, C */}
-        <line x1={486} y1={5} x2={486} y2={589} stroke="#000000" strokeWidth={S} />
-        <line x1={20} y1={352} x2={486} y2={352} stroke="#000000" strokeWidth={S} />
+        {/* Разделение листа на 4 равные части (2×2): Q1 Деталь, Q2 ККС, Q3 МК (01..20), Q4 МК (21..46) */}
+        <line x1={split.midX} y1={split.frameY} x2={split.midX} y2={split.frameY + split.frameH} stroke="#000000" strokeWidth={S} />
+        <line x1={split.frameX} y1={split.midY} x2={split.frameX + split.frameW} y2={split.midY} stroke="#000000" strokeWidth={S} />
 
         {/* ============================================================
-            ЗОНА A (x=20..486, y=5..352): РЕМОНТНЫЙ ЧЕРТЁЖ ОПОРНОГО КАТКА 50-21-147СП (М 1:1)
+            ЧАСТЬ 1 (Q1: x=20..428, y=5..297): ЧЕРТЁЖ ОПОРНОГО КАТКА 50-21-147СП (М 1:1,25)
             ============================================================ */}
-        {/* Главный вид (половина разреза сверху / половина вида снизу) */}
         <g>
           {/* Осевые линии главного вида */}
-          <line
-            x1={xL - 25}
-            y1={ry}
-            x2={xR + 24}
-            y2={ry}
-            stroke="#000000"
-            strokeWidth={H}
-            strokeDasharray="10,2,1.2,2"
-          />
-          <line
-            x1={rx}
-            y1={ry - rFlange - 10}
-            x2={rx}
-            y2={ry + rFlange + 8}
-            stroke="#000000"
-            strokeWidth={H}
-            strokeDasharray="10,2,1.2,2"
-          />
+          <line x1={xL - 16} y1={ry} x2={xR + 16} y2={ry} stroke="#000000" strokeWidth={H} strokeDasharray="8,1.8,1,1.8" />
+          <line x1={rx} y1={ry - rFlange - 8} x2={rx} y2={ry + rFlange + 6} stroke="#000000" strokeWidth={H} strokeDasharray="8,1.8,1,1.8" />
 
-          {/* Штриховка 45° верхней разрезанной половины */}
+          {/* Штриховка 45° верхней половины разреза */}
           {hatchLines.map(([hx1, hy1, hx2, hy2], idx) => (
-            <line
-              key={`rh-${idx}`}
-              x1={hx1}
-              y1={hy1}
-              x2={hx2}
-              y2={hy2}
-              stroke="#000000"
-              strokeWidth={0.22}
-            />
+            <line key={`rh-${idx}`} x1={hx1} y1={hy1} x2={hx2} y2={hy2} stroke="#000000" strokeWidth={0.22} />
           ))}
 
           {/* Контур верхней половины разреза */}
-          <polygon
-            points={upperPoly.map((p) => p.join(',')).join(' ')}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={S}
-          />
+          <polygon points={upperPoly.map((p) => p.join(',')).join(' ')} fill="none" stroke="#000000" strokeWidth={S} />
 
           {/* Глухие резьбовые отверстия М12-6H в разрезе */}
           {[
@@ -402,10 +545,9 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
             { startX: xR, dir: -1 },
           ].map((h, idx) => {
             const yC = ry - boltRadius;
-            const xThreadEnd = h.startX + h.dir * (boltDepth - 3.5);
+            const xThreadEnd = h.startX + h.dir * (boltDepth - 2.8);
             const xDrillStart = h.startX + h.dir * boltDepth;
-            const xTip = h.startX + h.dir * (boltDepth + 3.0);
-            const rxStart = Math.min(h.startX, xDrillStart);
+            const xTip = h.startX + h.dir * (boltDepth + 2.4);
             return (
               <g key={`hole-${idx}`}>
                 <polygon
@@ -422,13 +564,13 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
                 <line x1={h.startX} y1={yC - boltMajorHalf} x2={xThreadEnd} y2={yC - boltMajorHalf} stroke="#000000" strokeWidth={T} />
                 <line x1={h.startX} y1={yC + boltMajorHalf} x2={xThreadEnd} y2={yC + boltMajorHalf} stroke="#000000" strokeWidth={T} />
                 <line
-                  x1={h.startX - h.dir * 5}
+                  x1={h.startX - h.dir * 4}
                   y1={yC}
-                  x2={xTip + h.dir * 4}
+                  x2={xTip + h.dir * 3}
                   y2={yC}
                   stroke="#000000"
                   strokeWidth={H}
-                  strokeDasharray="4,1.2,0.6,1.2"
+                  strokeDasharray="3.5,1,0.5,1"
                 />
               </g>
             );
@@ -436,145 +578,90 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
 
           {/* Нижняя половина (внешний вид) */}
           <polyline
-            points={`${xL},${ry} ${xL},${ry + rFlange} ${xGL - 4},${ry + rFlange} ${xGL},${ry + rTread} ${xGR},${ry + rTread} ${xGR + 4},${ry + rFlange} ${xR},${ry + rFlange} ${xR},${ry}`}
+            points={`${xL},${ry} ${xL},${ry + rFlange} ${xGL - 3.2},${ry + rFlange} ${xGL},${ry + rTread} ${xGR},${ry + rTread} ${xGR + 3.2},${ry + rFlange} ${xR},${ry + rFlange} ${xR},${ry}`}
             fill="none"
             stroke="#000000"
             strokeWidth={S}
           />
-          <line x1={xGL - 4} y1={ry} x2={xGL - 4} y2={ry + rFlange} stroke="#000000" strokeWidth={M} />
+          <line x1={xGL - 3.2} y1={ry} x2={xGL - 3.2} y2={ry + rFlange} stroke="#000000" strokeWidth={M} />
           <line x1={xGL} y1={ry} x2={xGL} y2={ry + rTread} stroke="#000000" strokeWidth={M} />
           <line x1={xGR} y1={ry} x2={xGR} y2={ry + rTread} stroke="#000000" strokeWidth={M} />
-          <line x1={xGR + 4} y1={ry} x2={xGR + 4} y2={ry + rFlange} stroke="#000000" strokeWidth={M} />
+          <line x1={xGR + 3.2} y1={ry} x2={xGR + 3.2} y2={ry + rFlange} stroke="#000000" strokeWidth={M} />
 
           {/* Размеры главного вида */}
-          {/* Ø210h11 */}
-          <line x1={xGL} y1={ry - rTread} x2={xL - 14} y2={ry - rTread} stroke="#000000" strokeWidth={T} />
-          <line x1={xGL} y1={ry + rTread} x2={xL - 14} y2={ry + rTread} stroke="#000000" strokeWidth={T} />
-          <ArrowV x={xL - 10} y1={ry - rTread} y2={ry + rTread} />
-          <GostText x={xL - 13.5} y={ry - 24} size={4.0} rotate={-90} slant={SLANT}>Ø210h11</GostText>
+          <line x1={xGL} y1={ry - rTread} x2={xL - 11} y2={ry - rTread} stroke="#000000" strokeWidth={T} />
+          <line x1={xGL} y1={ry + rTread} x2={xL - 11} y2={ry + rTread} stroke="#000000" strokeWidth={T} />
+          <ArrowV x={xL - 8} y1={ry - rTread} y2={ry + rTread} />
+          <GostText x={xL - 11} y={ry - 20} size={3.4} rotate={-90} slant={SLANT}>Ø210h11</GostText>
 
-          {/* Ø246 */}
-          <line x1={xL} y1={ry - rFlange} x2={xL - 23} y2={ry - rFlange} stroke="#000000" strokeWidth={T} />
-          <line x1={xL} y1={ry + rFlange} x2={xL - 23} y2={ry + rFlange} stroke="#000000" strokeWidth={T} />
-          <ArrowV x={xL - 19} y1={ry - rFlange} y2={ry + rFlange} />
-          <GostText x={xL - 22.5} y={ry - 24} size={4.0} rotate={-90} slant={SLANT}>Ø246</GostText>
+          <line x1={xL} y1={ry - rFlange} x2={xL - 20} y2={ry - rFlange} stroke="#000000" strokeWidth={T} />
+          <line x1={xL} y1={ry + rFlange} x2={xL - 20} y2={ry + rFlange} stroke="#000000" strokeWidth={T} />
+          <ArrowV x={xL - 17} y1={ry - rFlange} y2={ry + rFlange} />
+          <GostText x={xL - 20} y={ry - 20} size={3.4} rotate={-90} slant={SLANT}>Ø246</GostText>
 
-          {/* Ø130H7 (с обрывом за ось) */}
-          <line x1={xR - chamferLen} y1={ry - rBore} x2={xR + 13} y2={ry - rBore} stroke="#000000" strokeWidth={T} />
-          <ArrowV x={xR + 9.5} y1={ry - rBore} y2={ry + 7} oneEnd />
-          <GostText x={xR + 6.5} y={ry - 32} size={3.8} rotate={-90} slant={SLANT}>Ø130H7</GostText>
+          <line x1={xR - chamferLen} y1={ry - rBore} x2={xR + 10} y2={ry - rBore} stroke="#000000" strokeWidth={T} />
+          <ArrowV x={xR + 7.5} y1={ry - rBore} y2={ry + 6} oneEnd />
+          <GostText x={xR + 4.8} y={ry - 24} size={3.2} rotate={-90} slant={SLANT}>Ø130H7</GostText>
 
-          {/* Ø86 (с обрывом за ось) */}
-          <line x1={xR - boreDepth} y1={ry - rInner} x2={xR + 23} y2={ry - rInner} stroke="#000000" strokeWidth={T} />
-          <ArrowV x={xR + 19.5} y1={ry - rInner} y2={ry + 7} oneEnd />
-          <GostText x={xR + 16.5} y={ry - 22} size={3.8} rotate={-90} slant={SLANT}>Ø86</GostText>
+          <line x1={xR - boreDepth} y1={ry - rInner} x2={xR + 19} y2={ry - rInner} stroke="#000000" strokeWidth={T} />
+          <ArrowV x={xR + 16.5} y1={ry - rInner} y2={ry + 6} oneEnd />
+          <GostText x={xR + 13.8} y={ry - 16} size={3.2} rotate={-90} slant={SLANT}>Ø86</GostText>
 
           {/* 98 +0,87 */}
-          <line x1={xGL} y1={ry + rTread} x2={xGL} y2={ry + rFlange + 13} stroke="#000000" strokeWidth={T} />
-          <line x1={xGR} y1={ry + rTread} x2={xGR} y2={ry + rFlange + 13} stroke="#000000" strokeWidth={T} />
-          <ArrowH x1={xGL} x2={xGR} y={ry + rFlange + 9.5} />
-          <GostText x={rx - 3.0} y={ry + rFlange + 6.3} size={3.8} slant={SLANT}>98</GostText>
-          <GostText x={rx + 0.8} y={ry + rFlange + 4.8} size={2.4} anchor="start" slant={SLANT}>+0,87</GostText>
+          <line x1={xGL} y1={ry + rTread} x2={xGL} y2={ry + rFlange + 10.5} stroke="#000000" strokeWidth={T} />
+          <line x1={xGR} y1={ry + rTread} x2={xGR} y2={ry + rFlange + 10.5} stroke="#000000" strokeWidth={T} />
+          <ArrowH x1={xGL} x2={xGR} y={ry + rFlange + 8.0} />
+          <GostText x={rx - 3.0} y={ry + rFlange + 5.2} size={3.3} slant={SLANT}>98</GostText>
+          <GostText x={rx + 1.2} y={ry + rFlange + 3.9} size={2.2} anchor="start" slant={SLANT}>+0,87</GostText>
 
           {/* 166 */}
-          <line x1={xL} y1={ry + rFlange} x2={xL} y2={ry + rFlange + 23} stroke="#000000" strokeWidth={T} />
-          <line x1={xR} y1={ry + rFlange} x2={xR} y2={ry + rFlange + 23} stroke="#000000" strokeWidth={T} />
-          <ArrowH x1={xL} x2={xR} y={ry + rFlange + 19.5} />
-          <GostText x={rx} y={ry + rFlange + 16.3} size={4.0} slant={SLANT}>166</GostText>
+          <line x1={xL} y1={ry + rFlange} x2={xL} y2={ry + rFlange + 19} stroke="#000000" strokeWidth={T} />
+          <line x1={xR} y1={ry + rFlange} x2={xR} y2={ry + rFlange + 19} stroke="#000000" strokeWidth={T} />
+          <ArrowH x1={xL} x2={xR} y={ry + rFlange + 16.5} />
+          <GostText x={rx} y={ry + rFlange + 13.7} size={3.5} slant={SLANT}>166</GostText>
 
           {/* Шероховатость */}
-          <RoughnessMark x={rx + 14} y={ry - rTread} label="Ra 3,2" />
+          <RoughnessMark x={rx + 12} y={ry - rTread} label="Ra 3,2" />
           <RoughnessMark x={xR + 1} y={ry - rBore} label="Ra 1,6" />
 
-          {/* Выноски дефектов на главном виде (только номера Деф. 1, 2, 3, 5 как на образце 544_q0) */}
-          {/* Деф. 1 -> поверхность катания Ø210 */}
-          <circle cx={rx - 26} cy={ry - rTread} r={0.7} fill="#000000" />
-          <polyline
-            points={`${rx - 26},${ry - rTread} ${rx - 36},${ry - rFlange - 12} ${rx - 54},${ry - rFlange - 12}`}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={T}
-          />
-          <GostText x={rx - 45} y={ry - rFlange - 14.8} size={3.6} slant={SLANT}>Деф. 1</GostText>
+          {/* Выноски дефектов */}
+          <circle cx={rx - 18} cy={ry - rTread} r={0.65} fill="#000000" />
+          <polyline points={`${rx - 18},${ry - rTread} ${rx - 12},16 ${rx + 12},16`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={rx} y={13.2} size={3.2} slant={SLANT}>Деф. 1</GostText>
 
-          {/* Деф. 2 -> внутренние торцы реборд */}
-          <circle cx={xGL} cy={ry + rTread + 8} r={0.7} fill="#000000" />
-          <polyline
-            points={`${xGL},${ry + rTread + 8} ${xGL - 18},${ry + rFlange + 6} ${xL + 2},${ry + rFlange + 6}`}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={T}
-          />
-          <GostText x={xL + 11} y={ry + rFlange + 3.2} size={3.6} slant={SLANT}>Деф. 2</GostText>
+          <circle cx={xGL} cy={ry + rTread - 14} r={0.65} fill="#000000" />
+          <polyline points={`${xGL},${ry + rTread - 14} ${xGL + 14},${ry + rTread - 26} ${xGL + 38},${ry + rTread - 26}`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={xGL + 26} y={ry + rTread - 28.8} size={3.1} slant={SLANT}>Деф. 2</GostText>
 
-          {/* Деф. 3 -> отверстие Ø130H7 */}
-          <circle cx={xL + 22} cy={ry - rBore} r={0.7} fill="#000000" />
-          <polyline
-            points={`${xL + 22},${ry - rBore} ${xL - 8},${ry - rFlange - 6} ${xL - 30},${ry - rFlange - 6}`}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={T}
-          />
-          <GostText x={xL - 19} y={ry - rFlange - 8.8} size={3.6} slant={SLANT}>Деф. 3</GostText>
+          <circle cx={xL + 16} cy={ry - rBore} r={0.65} fill="#000000" />
+          <polyline points={`${xL + 16},${ry - rBore} ${xL + 2},25 ${xL - 22},25`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={xL - 10} y={22.2} size={3.1} slant={SLANT}>Деф. 3</GostText>
 
-          {/* Деф. 5 -> коническая фаска Ø146x15° */}
-          <circle cx={xR - 5} cy={ry - (rBore + rCone) / 2} r={0.7} fill="#000000" />
-          <polyline
-            points={`${xR - 5},${ry - (rBore + rCone) / 2} ${xR + 12},${ry - rFlange - 10} ${xR + 34},${ry - rFlange - 10}`}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={T}
-          />
-          <GostText x={xR + 23} y={ry - rFlange - 12.8} size={3.5} slant={SLANT}>Деф. 5</GostText>
-          <GostText x={xR + 23} y={ry - rFlange - 7.0} size={3.0} slant={SLANT}>Ø146×15°</GostText>
+          <circle cx={xR - 4} cy={ry - (rBore + rCone) / 2} r={0.65} fill="#000000" />
+          <polyline points={`${xR - 4},${ry - (rBore + rCone) / 2} ${xR + 10},19 ${xR + 34},19`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={xR + 22} y={16.2} size={3.1} slant={SLANT}>Деф. 5</GostText>
+          <GostText x={xR + 22} y={21.8} size={2.7} slant={SLANT}>Ø146×15°</GostText>
         </g>
 
-        {/* Вид сбоку (справа от главного вида: sideCx=356, sideCy=152) */}
+        {/* Вид сбоку в Q1 (sideCx=320, sideCy=126) */}
         <g>
-          {/* Центровые линии вида сбоку */}
-          <line
-            x1={sideCx - rFlange - 8}
-            y1={sideCy}
-            x2={sideCx + rFlange + 6}
-            y2={sideCy}
-            stroke="#000000"
-            strokeWidth={H}
-            strokeDasharray="10,2,1.2,2"
-          />
-          <line
-            x1={sideCx}
-            y1={sideCy - rFlange - 8}
-            x2={sideCx}
-            y2={sideCy + rFlange + 8}
-            stroke="#000000"
-            strokeWidth={H}
-            strokeDasharray="10,2,1.2,2"
-          />
+          <line x1={sideCx - rFlange - 6} y1={sideCy} x2={sideCx + rFlange + 6} y2={sideCy} stroke="#000000" strokeWidth={H} strokeDasharray="8,1.8,1,1.8" />
+          <line x1={sideCx} y1={sideCy - rFlange - 6} x2={sideCx} y2={sideCy + rFlange + 6} stroke="#000000" strokeWidth={H} strokeDasharray="8,1.8,1,1.8" />
 
-          {/* Концентрические окружности */}
           <circle cx={sideCx} cy={sideCy} r={rFlange} fill="none" stroke="#000000" strokeWidth={S} />
           <circle cx={sideCx} cy={sideCy} r={rTread} fill="none" stroke="#000000" strokeWidth={M} />
-          <circle
-            cx={sideCx}
-            cy={sideCy}
-            r={boltRadius}
-            fill="none"
-            stroke="#000000"
-            strokeWidth={H}
-            strokeDasharray="8,2,1,2"
-          />
+          <circle cx={sideCx} cy={sideCy} r={boltRadius} fill="none" stroke="#000000" strokeWidth={H} strokeDasharray="7,1.8,0.8,1.8" />
           <circle cx={sideCx} cy={sideCy} r={rCone} fill="none" stroke="#000000" strokeWidth={T} />
           <circle cx={sideCx} cy={sideCy} r={rBore} fill="none" stroke="#000000" strokeWidth={S} />
           <circle cx={sideCx} cy={sideCy} r={rInner} fill="none" stroke="#000000" strokeWidth={S} />
 
-          {/* 8 резьбовых отверстий М12-6H по окружности Ø168 */}
           {boltAngles.map((ang, idx) => {
             const hx = sideCx + boltRadius * Math.cos(ang);
             const hy = sideCy + boltRadius * Math.sin(ang);
-            const dx = Math.cos(ang) * 9;
-            const dy = Math.sin(ang) * 9;
-            const px = -Math.sin(ang) * 9;
-            const py = Math.cos(ang) * 9;
+            const dx = Math.cos(ang) * 7.5;
+            const dy = Math.sin(ang) * 7.5;
+            const px = -Math.sin(ang) * 7.5;
+            const py = Math.cos(ang) * 7.5;
             return (
               <g key={`sb-${idx}`}>
                 <circle cx={hx} cy={hy} r={boltMinorHalf} fill="#ffffff" stroke="#000000" strokeWidth={S} />
@@ -590,21 +677,16 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
             );
           })}
 
-          {/* Выноска Деф. 4 и 8 отв. М12-6H на виде сбоку */}
+          {/* Деф. 4 (8 отв. М12) */}
           {(() => {
             const ang = (-45 * Math.PI) / 180;
             const hx = sideCx + boltRadius * Math.cos(ang);
             const hy = sideCy + boltRadius * Math.sin(ang);
             return (
               <g>
-                <circle cx={hx} cy={hy} r={0.7} fill="#000000" />
-                <polyline
-                  points={`${hx},${hy} ${sideCx + 84},${sideCy - rFlange - 6} ${sideCx + 116},${sideCy - rFlange - 6}`}
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth={T}
-                />
-                <GostText x={sideCx + 100} y={sideCy - rFlange - 9.0} size={3.4} maxWidth={30} slant={SLANT}>
+                <circle cx={hx} cy={hy} r={0.65} fill="#000000" />
+                <polyline points={`${hx},${hy} ${sideCx + 66},18 ${sideCx + 96},18`} fill="none" stroke="#000000" strokeWidth={T} />
+                <GostText x={sideCx + 81} y={15.2} size={3.0} maxWidth={28} slant={SLANT}>
                   Деф. 4 (8 отв. М12)
                 </GostText>
               </g>
@@ -612,18 +694,18 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           })()}
         </g>
 
-        {/* Технические требования (слева от собственного штампа Форма 1: x=25..295, y=302..348) */}
+        {/* Технические требования (снизу слева в Q1: x=24..238, y=249..293) */}
         <g>
-          <GostText x={160} y={302.5} size={3.6} slant={SLANT}>Технические требования</GostText>
-          <line x1={134} y1={305} x2={186} y2={305} stroke="#000000" strokeWidth={T} />
-          {T170_TECH_REQ_LINES.slice(0, 7).map((line, idx) => (
+          <GostText x={131} y={249.5} size={3.3} slant={SLANT}>Технические требования</GostText>
+          <line x1={108} y1={251.8} x2={154} y2={251.8} stroke="#000000" strokeWidth={T} />
+          {T170_TECH_REQ_LINES.map((line, idx) => (
             <GostText
               key={`tr-${idx}`}
-              x={25}
-              y={310.2 + idx * 5.6}
-              size={2.8}
+              x={24}
+              y={256.0 + idx * 4.55}
+              size={2.35}
               anchor="start"
-              maxWidth={270}
+              maxWidth={214}
               slant={SLANT}
             >
               {line}
@@ -631,16 +713,16 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           ))}
         </g>
 
-        {/* Собственный штамп Форма 1 для чертежа детали (x=301, y=297, строго над ККС и левее МК) */}
+        {/* Форма 1 в правом нижнем углу Q1 (x=243, y=242 -> вплотную к разделителям 428 и 297) */}
         <Form1TitleBlock
-          x={301}
-          y={297}
+          x={split.midX - 185}
+          y={split.midY - 55}
           designationSuffix="ПЦ"
           customDesignation={designation}
           titleLines={['Опорный каток']}
           materialLine={T170_PROJECT.partMaterial}
           massValue="48,5"
-          scale="1:1"
+          scale={scaleLabel}
           sheetNum="2"
           sheetCount="2"
           formatLabel="А1"
@@ -652,161 +734,138 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
         />
 
         {/* ============================================================
-            ЗОНА B (x=20..486, y=352..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
+            ЧАСТЬ 2 (Q2: x=20..428, y=297..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
             ============================================================ */}
-        <g transform={`translate(${kksX}, ${kksY})`}>
-          {/* Верхний штамп ККС (высота 20 мм: y=0..20) */}
-          <rect x={0} y={0} width={kksW} height={kksStampH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          {/* Подписи (0..175), Обозначение (175..370), Группа (370..466) */}
-          <line x1={175} y1={0} x2={175} y2={kksStampH} stroke="#000000" strokeWidth={S} />
-          <line x1={370} y1={0} x2={370} y2={kksStampH} stroke="#000000" strokeWidth={S} />
+        <g transform={`translate(${split.frameX}, ${split.midY})`}>
+          <TechCardTopStamp y={0} designation={designation} />
 
-          {/* Таблица подписей ККС: 4 строки по 5 мм */}
-          {[5, 10, 15].map((ryLine) => (
-            <line
-              key={`ks-r-${ryLine}`}
-              x1={0}
-              y1={ryLine}
-              x2={175}
-              y2={ryLine}
-              stroke="#000000"
-              strokeWidth={ryLine === 5 ? S : T}
-            />
+          {/* Шапка таблицы ККС (y=18..40, высота 22 мм) */}
+          <rect x={0} y={K.stampH} width={K.w} height={K.hdrH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+          {[K.cols[1], K.cols[2], K.cols[3], K.cols[6]].map((cx) => (
+            <line key={`kh-v-${cx}`} x1={cx} y1={K.stampH} x2={cx} y2={K.stampH + K.hdrH} stroke="#000000" strokeWidth={T} />
           ))}
-          {[28, 86, 132].map((cx) => (
-            <line key={`ks-c-${cx}`} x1={cx} y1={0} x2={cx} y2={kksStampH} stroke="#000000" strokeWidth={T} />
-          ))}
+          <line x1={K.cols[3]} y1={K.stampH + 6} x2={K.cols[6]} y2={K.stampH + 6} stroke="#000000" strokeWidth={T} />
+          <line x1={K.cols[3]} y1={K.stampH + 12} x2={K.cols[6]} y2={K.stampH + 12} stroke="#000000" strokeWidth={T} />
+          <line x1={K.cols[4]} y1={K.stampH + 12} x2={K.cols[4]} y2={K.stampH + K.hdrH} stroke="#000000" strokeWidth={T} />
+          <line x1={K.cols[5]} y1={K.stampH + 12} x2={K.cols[5]} y2={K.stampH + K.hdrH} stroke="#000000" strokeWidth={T} />
 
-          <GostText x={14} y={2.5} size={2.7} slant={SLANT}>Должность</GostText>
-          <GostText x={57} y={2.5} size={2.7} slant={SLANT}>Фамилия</GostText>
-          <GostText x={109} y={2.5} size={2.7} slant={SLANT}>Подп.</GostText>
-          <GostText x={153.5} y={2.5} size={2.7} slant={SLANT}>Дата</GostText>
+          <GostText x={9} y={K.stampH + 8.5} size={2.7} maxWidth={16} slant={SLANT}>№</GostText>
+          <GostText x={9} y={K.stampH + 13.5} size={2.5} maxWidth={16} slant={SLANT}>позиции</GostText>
+          <GostText x={52} y={K.stampH + 8.5} size={2.9} maxWidth={64} slant={SLANT}>Наименование</GostText>
+          <GostText x={52} y={K.stampH + 13.5} size={2.9} maxWidth={64} slant={SLANT}>дефектов</GostText>
+          <GostText x={130} y={K.stampH + 8.5} size={2.8} maxWidth={84} slant={SLANT}>Способ обнаружения</GostText>
+          <GostText x={130} y={K.stampH + 13.5} size={2.7} maxWidth={84} slant={SLANT}>дефектов, инструмент</GostText>
 
-          <GostText x={2} y={7.5} size={2.8} anchor="start" slant={SLANT}>Разраб.</GostText>
-          <GostText x={30} y={7.5} size={2.9} anchor="start" slant={SLANT}>{T170_PROJECT.studentShort}</GostText>
-          <GostText x={2} y={12.5} size={2.8} anchor="start" slant={SLANT}>Пров.</GostText>
-          <GostText x={30} y={12.5} size={2.9} anchor="start" slant={SLANT}>{T170_PROJECT.reviewerShort}</GostText>
-          <GostText x={2} y={17.5} size={2.8} anchor="start" slant={SLANT}>Н. Контр.</GostText>
+          <GostText x={225} y={K.stampH + 3} size={2.8} maxWidth={98} slant={SLANT}>Размеры, мм</GostText>
+          <GostText x={225} y={K.stampH + 9} size={2.6} maxWidth={98} slant={SLANT}>допустимые без ремонта</GostText>
+          <GostText x={191} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>по чертежу</GostText>
+          <GostText x={225} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>новый</GostText>
+          <GostText x={259} y={K.stampH + 15.2} size={2.3} maxWidth={32} slant={SLANT}>бывшие в</GostText>
+          <GostText x={259} y={K.stampH + 19.0} size={2.2} maxWidth={32} slant={SLANT}>эксплуатации</GostText>
 
-          <line x1={175} y1={11} x2={370} y2={11} stroke="#000000" strokeWidth={T} />
-          <GostText x={272.5} y={5.5} size={4.4} maxWidth={185} slant={SLANT}>{designation}</GostText>
-          <GostText x={272.5} y={15.5} size={3.6} maxWidth={185} slant={SLANT}>
-            Карта контроля и сортировки (ККС)
-          </GostText>
+          <GostText x={342} y={K.stampH + 8.5} size={2.9} maxWidth={126} slant={SLANT}>Заключение и способ</GostText>
+          <GostText x={342} y={K.stampH + 13.5} size={2.9} maxWidth={126} slant={SLANT}>устранения дефектов</GostText>
 
-          <GostText x={418} y={10} size={4.8} maxWidth={90} slant={SLANT}>
-            {`${T170_PROJECT.institution} гр. ${T170_PROJECT.group}`}
-          </GostText>
-
-          {/* Шапка таблицы ККС (y=20..42, высота 22 мм) */}
-          <rect x={0} y={kksStampH} width={kksW} height={kksHdrH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          {[kksCols[1], kksCols[2], kksCols[3], kksCols[6]].map((cx) => (
-            <line key={`kh-v-${cx}`} x1={cx} y1={kksStampH} x2={cx} y2={kksStampH + kksHdrH} stroke="#000000" strokeWidth={T} />
-          ))}
-          {/* 3-уровневый заголовок «Размеры, мм» (x=218..326) */}
-          <line x1={kksCols[3]} y1={kksStampH + 6} x2={kksCols[6]} y2={kksStampH + 6} stroke="#000000" strokeWidth={T} />
-          <line x1={kksCols[3]} y1={kksStampH + 12} x2={kksCols[6]} y2={kksStampH + 12} stroke="#000000" strokeWidth={T} />
-          <line x1={kksCols[4]} y1={kksStampH + 12} x2={kksCols[4]} y2={kksStampH + kksHdrH} stroke="#000000" strokeWidth={T} />
-          <line x1={kksCols[5]} y1={kksStampH + 12} x2={kksCols[5]} y2={kksStampH + kksHdrH} stroke="#000000" strokeWidth={T} />
-
-          <GostText x={9} y={kksStampH + 8.5} size={2.7} maxWidth={16} slant={SLANT}>№</GostText>
-          <GostText x={9} y={kksStampH + 13.5} size={2.6} maxWidth={16} slant={SLANT}>поз.</GostText>
-          <GostText x={70.5} y={kksStampH + 11} size={3.1} maxWidth={100} slant={SLANT}>Наименование дефектов</GostText>
-          <GostText x={170.5} y={kksStampH + 8.5} size={2.9} maxWidth={90} slant={SLANT}>Способ обнаружения</GostText>
-          <GostText x={170.5} y={kksStampH + 13.5} size={2.9} maxWidth={90} slant={SLANT}>дефектов, инструмент</GostText>
-
-          <GostText x={272} y={kksStampH + 3} size={2.9} maxWidth={104} slant={SLANT}>Размеры, мм</GostText>
-          <GostText x={272} y={kksStampH + 9} size={2.7} maxWidth={104} slant={SLANT}>допустимые без ремонта</GostText>
-          <GostText x={236} y={kksStampH + 17} size={2.6} maxWidth={34} slant={SLANT}>по чертежу</GostText>
-          <GostText x={272} y={kksStampH + 17} size={2.6} maxWidth={34} slant={SLANT}>новый</GostText>
-          <GostText x={308} y={kksStampH + 15.3} size={2.4} maxWidth={34} slant={SLANT}>бывшие в</GostText>
-          <GostText x={308} y={kksStampH + 19.2} size={2.4} maxWidth={34} slant={SLANT}>эксплуатации</GostText>
-
-          <GostText x={396} y={kksStampH + 8.5} size={3.0} maxWidth={134} slant={SLANT}>Заключение и способ</GostText>
-          <GostText x={396} y={kksStampH + 13.5} size={3.0} maxWidth={134} slant={SLANT}>устранения дефектов</GostText>
-
-          {/* Строки таблицы ККС (15 строк x 13 мм = 195 мм -> до y=237) */}
+          {/* Тело ККС: 17 строк × 14 мм = 238 мм (y=40..278) */}
           <rect
             x={0}
-            y={kksStampH + kksHdrH}
-            width={kksW}
-            height={kksRowsCount * kksRowH}
+            y={K.stampH + K.hdrH}
+            width={K.w}
+            height={K.rowsCount * K.rowH}
             fill="#ffffff"
             stroke="#000000"
             strokeWidth={S}
           />
-          {kksCols.slice(1, -1).map((cx) => (
+          {K.cols.slice(1, -1).map((cx) => (
             <line
               key={`kb-v-${cx}`}
               x1={cx}
-              y1={kksStampH + kksHdrH}
+              y1={K.stampH + K.hdrH}
               x2={cx}
-              y2={kksStampH + kksHdrH + kksRowsCount * kksRowH}
+              y2={K.stampH + K.hdrH + K.rowsCount * K.rowH}
               stroke="#000000"
               strokeWidth={T}
             />
           ))}
 
-          {Array.from({ length: kksRowsCount }, (_, idx) => {
-            const ryPos = kksStampH + kksHdrH + idx * kksRowH;
+          {Array.from({ length: K.rowsCount }, (_, idx) => {
+            const ryPos = K.stampH + K.hdrH + idx * K.rowH;
             const defect = ROLLER_DEFECTS[idx];
             return (
               <g key={`kr-${idx}`}>
-                {idx > 0 && <line x1={0} y1={ryPos} x2={kksW} y2={ryPos} stroke="#000000" strokeWidth={T} />}
+                {idx > 0 && <line x1={0} y1={ryPos} x2={K.w} y2={ryPos} stroke="#000000" strokeWidth={T} />}
                 {defect && (
                   <g>
-                    <GostText x={9} y={ryPos + kksRowH / 2} size={3.2} slant={SLANT}>
+                    <GostText x={9} y={ryPos + K.rowH / 2} size={3.1} slant={SLANT}>
                       {String(defect.defectNum)}
                     </GostText>
-                    {wrapTextLines(defect.defectDesc, 32)
-                      .slice(0, 3)
+                    {wrapTextLines(defect.defectDesc, 26)
+                      .slice(0, 4)
                       .map((ln, li, arr) => (
                         <GostText
                           key={`kd-${li}`}
                           x={20}
-                          y={ryPos + (arr.length === 1 ? 6.5 : arr.length === 2 ? 4.4 + li * 4.2 : 2.9 + li * 3.6)}
-                          size={2.7}
+                          y={
+                            ryPos +
+                            (arr.length === 1
+                              ? 7
+                              : arr.length === 2
+                                ? 4.8 + li * 4.4
+                                : arr.length === 3
+                                  ? 3.2 + li * 3.8
+                                  : 2.3 + li * 3.1)
+                          }
+                          size={arr.length >= 4 ? 2.25 : 2.5}
                           anchor="start"
-                          maxWidth={101}
+                          maxWidth={64}
                           slant={SLANT}
                         >
                           {ln}
                         </GostText>
                       ))}
-                    {wrapTextLines(defect.controlMethod, 30)
+                    {wrapTextLines(defect.controlMethod, 32)
                       .slice(0, 3)
                       .map((ln, li, arr) => (
                         <GostText
                           key={`kc-${li}`}
-                          x={125}
-                          y={ryPos + (arr.length === 1 ? 6.5 : arr.length === 2 ? 4.4 + li * 4.2 : 2.9 + li * 3.6)}
-                          size={2.6}
+                          x={88}
+                          y={ryPos + (arr.length === 1 ? 7 : arr.length === 2 ? 4.8 + li * 4.4 : 3.2 + li * 3.8)}
+                          size={2.45}
                           anchor="start"
-                          maxWidth={91}
+                          maxWidth={84}
                           slant={SLANT}
                         >
                           {ln}
                         </GostText>
                       ))}
-                    <GostText x={236} y={ryPos + kksRowH / 2} size={2.9} maxWidth={34} slant={SLANT}>
+                    <GostText x={191} y={ryPos + K.rowH / 2} size={2.7} maxWidth={32} slant={SLANT}>
                       {defect.byDrawing}
                     </GostText>
-                    <GostText x={272} y={ryPos + kksRowH / 2} size={2.9} maxWidth={34} slant={SLANT}>
+                    <GostText x={225} y={ryPos + K.rowH / 2} size={2.7} maxWidth={32} slant={SLANT}>
                       {defect.newDim}
                     </GostText>
-                    <GostText x={308} y={ryPos + kksRowH / 2} size={2.8} maxWidth={34} slant={SLANT}>
+                    <GostText x={259} y={ryPos + K.rowH / 2} size={2.6} maxWidth={32} slant={SLANT}>
                       {defect.usedPermissible}
                     </GostText>
-                    {wrapTextLines(defect.restorationMethod.replace('^{+0,87}', '+0,87'), 46)
-                      .slice(0, 3)
+                    {wrapTextLines(defect.restorationMethod, 52)
+                      .slice(0, 4)
                       .map((ln, li, arr) => (
                         <GostText
                           key={`kr-${li}`}
-                          x={328}
-                          y={ryPos + (arr.length === 1 ? 6.5 : arr.length === 2 ? 4.4 + li * 4.2 : 2.9 + li * 3.6)}
-                          size={2.6}
+                          x={278}
+                          y={
+                            ryPos +
+                            (arr.length === 1
+                              ? 7
+                              : arr.length === 2
+                                ? 4.8 + li * 4.4
+                                : arr.length === 3
+                                  ? 3.2 + li * 3.8
+                                  : 2.3 + li * 3.1)
+                          }
+                          size={arr.length >= 4 ? 2.25 : 2.5}
                           anchor="start"
-                          maxWidth={136}
+                          maxWidth={128}
                           slant={SLANT}
                         >
                           {ln}
@@ -817,246 +876,70 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
               </g>
             );
           })}
+
+          <CardFooterBar y={278} code="ККС" title="Карта контроля и сортировки" />
         </g>
 
         {/* ============================================================
-            ЗОНА C (x=486..836, y=5..589): МК — МАРШРУТНАЯ КАРТА ГОСТ 3.1118-82
+            ЧАСТЬ 3 (Q3: x=428..836, y=5..297): МК ЛИСТ 1 (строки 01..20)
             ============================================================ */}
-        <g transform={`translate(${mkX}, ${mkY})`}>
-          {/* Верхний блок штампа МК (y=0..24, ширина 350 мм) */}
-          <rect x={0} y={0} width={mkW} height={mkStampH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          <line x1={130} y1={0} x2={130} y2={mkStampH} stroke="#000000" strokeWidth={S} />
-          <line x1={270} y1={0} x2={270} y2={mkStampH} stroke="#000000" strokeWidth={S} />
-
-          {/* Левый блок МК: Изм/Лист/Докум/Подп/Дата + Разраб./Пров./Н.Контр. (4x6 мм) */}
-          {[6, 12, 18].map((ryLine) => (
-            <line key={`ms-r-${ryLine}`} x1={0} y1={ryLine} x2={130} y2={ryLine} stroke="#000000" strokeWidth={ryLine === 6 ? S : T} />
+        <g transform={`translate(${split.midX}, ${split.frameY})`}>
+          {/* Верхняя полоса Дубл./Взам./Подпись (слева) и таблица Изм. (справа) — как на образце c528_tr.jpg */}
+          <rect x={0} y={0} width={138} height={ML.topStripH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+          <line x1={0} y1={6} x2={138} y2={6} stroke="#000000" strokeWidth={T} />
+          <line x1={0} y1={12} x2={138} y2={12} stroke="#000000" strokeWidth={T} />
+          {[36, 68, 103].map((cx) => (
+            <line key={`mdv-${cx}`} x1={cx} y1={0} x2={cx} y2={ML.topStripH} stroke="#000000" strokeWidth={T} />
           ))}
-          <line x1={20} y1={0} x2={20} y2={mkStampH} stroke="#000000" strokeWidth={T} />
-          <line x1={38} y1={0} x2={38} y2={6} stroke="#000000" strokeWidth={T} />
-          <line x1={74} y1={0} x2={74} y2={mkStampH} stroke="#000000" strokeWidth={T} />
-          <line x1={104} y1={0} x2={104} y2={mkStampH} stroke="#000000" strokeWidth={T} />
+          <GostText x={18} y={3} size={2.7} slant={SLANT}>Дубл.</GostText>
+          <GostText x={18} y={9} size={2.7} slant={SLANT}>Взам.</GostText>
+          <GostText x={18} y={15} size={2.7} slant={SLANT}>Подпись</GostText>
 
-          <GostText x={10} y={3} size={2.6} slant={SLANT}>Изм.</GostText>
-          <GostText x={29} y={3} size={2.6} slant={SLANT}>Лист</GostText>
-          <GostText x={56} y={3} size={2.6} slant={SLANT}>№ докум.</GostText>
-          <GostText x={89} y={3} size={2.6} slant={SLANT}>Подп.</GostText>
-          <GostText x={117} y={3} size={2.6} slant={SLANT}>Дата</GostText>
-
-          <GostText x={1.5} y={9} size={2.7} anchor="start" maxWidth={18} slant={SLANT}>Разраб.</GostText>
-          <GostText x={22} y={9} size={2.9} anchor="start" maxWidth={50} slant={SLANT}>{T170_PROJECT.studentShort}</GostText>
-          <GostText x={1.5} y={15} size={2.7} anchor="start" maxWidth={18} slant={SLANT}>Пров.</GostText>
-          <GostText x={22} y={15} size={2.9} anchor="start" maxWidth={50} slant={SLANT}>{T170_PROJECT.reviewerShort}</GostText>
-          <GostText x={1.5} y={21} size={2.7} anchor="start" maxWidth={18} slant={SLANT}>Н. Контр.</GostText>
-
-          {/* Средний блок МК (x=130..270): Обозначение + Дубл./Взам./Подпись */}
-          <line x1={130} y1={12} x2={270} y2={12} stroke="#000000" strokeWidth={S} />
-          <GostText x={200} y={6} size={4.4} maxWidth={132} slant={SLANT}>{designation}</GostText>
-          <line x1={176} y1={12} x2={176} y2={mkStampH} stroke="#000000" strokeWidth={T} />
-          <line x1={222} y1={12} x2={222} y2={mkStampH} stroke="#000000" strokeWidth={T} />
-          <line x1={130} y1={17} x2={270} y2={17} stroke="#000000" strokeWidth={T} />
-          <GostText x={153} y={14.5} size={2.5} slant={SLANT}>Дубл.</GostText>
-          <GostText x={199} y={14.5} size={2.5} slant={SLANT}>Взам.</GostText>
-          <GostText x={246} y={14.5} size={2.5} slant={SLANT}>Подп. и дата</GostText>
-
-          {/* Правый блок МК (x=270..350): Лит./Лист/Листов + НМК гр. М-23-2 */}
-          <line x1={270} y1={12} x2={350} y2={12} stroke="#000000" strokeWidth={S} />
-          <line x1={270} y1={6} x2={350} y2={6} stroke="#000000" strokeWidth={T} />
-          <line x1={294} y1={0} x2={294} y2={12} stroke="#000000" strokeWidth={T} />
-          <line x1={322} y1={0} x2={322} y2={12} stroke="#000000" strokeWidth={T} />
-          <GostText x={282} y={3} size={2.6} slant={SLANT}>Лит.</GostText>
-          <GostText x={308} y={3} size={2.6} slant={SLANT}>Лист</GostText>
-          <GostText x={336} y={3} size={2.6} slant={SLANT}>Листов</GostText>
-          <GostText x={308} y={9} size={3.2} slant={SLANT}>2</GostText>
-          <GostText x={336} y={9} size={3.2} slant={SLANT}>2</GostText>
-          <GostText x={310} y={18} size={4.2} maxWidth={76} slant={SLANT}>
-            {`${T170_PROJECT.institution} гр. ${T170_PROJECT.group}`}
-          </GostText>
-
-          {/* Шапка таблицы МК: строки А (24..31), Б (31..38), К/М (38..45) */}
-          <rect x={0} y={mkStampH} width={mkW} height={mkHdrH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          <line x1={0} y1={mkStampH + 7} x2={mkW} y2={mkStampH + 7} stroke="#000000" strokeWidth={T} />
-          <line x1={0} y1={mkStampH + 14} x2={mkW} y2={mkStampH + 14} stroke="#000000" strokeWidth={T} />
-          <line x1={mkXMarker} y1={mkStampH} x2={mkXMarker} y2={mkFooterY - mkY} stroke="#000000" strokeWidth={T} />
-          <line x1={mkXShop} y1={mkStampH} x2={mkXShop} y2={mkFooterY - mkY} stroke="#000000" strokeWidth={T} />
-
-          {/* Строка А шапки */}
-          {[mkXSector, mkXRm, mkXOp, mkXNameStart, mkXNameEnd, mkXNameEnd + 85].map((cx) => (
-            <line key={`mha-${cx}`} x1={cx} y1={mkStampH} x2={cx} y2={mkStampH + 7} stroke="#000000" strokeWidth={T} />
+          <rect x={290} y={0} width={118} height={ML.topStripH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+          <line x1={290} y1={6} x2={408} y2={6} stroke="#000000" strokeWidth={T} />
+          <line x1={290} y1={12} x2={408} y2={12} stroke="#000000" strokeWidth={T} />
+          {[306, 324, 352, 380].map((cx) => (
+            <line key={`miz-${cx}`} x1={cx} y1={0} x2={cx} y2={ML.topStripH} stroke="#000000" strokeWidth={T} />
           ))}
-          <GostText x={4} y={mkStampH + 3.5} size={2.6} slant={SLANT}>А</GostText>
-          <GostText x={11.5} y={mkStampH + 3.5} size={2.4} slant={SLANT}>№</GostText>
-          <GostText x={21} y={mkStampH + 3.5} size={2.4} slant={SLANT}>Цех</GostText>
-          <GostText x={33} y={mkStampH + 3.5} size={2.4} slant={SLANT}>Уч.</GostText>
-          <GostText x={45} y={mkStampH + 3.5} size={2.4} slant={SLANT}>РМ</GostText>
-          <GostText x={58} y={mkStampH + 3.5} size={2.4} slant={SLANT}>Опер.</GostText>
-          <GostText x={133} y={mkStampH + 3.5} size={2.6} slant={SLANT}>Код, наименование операции</GostText>
-          <GostText x={243.5} y={mkStampH + 3.5} size={2.5} slant={SLANT}>Обозначение документа</GostText>
-          <GostText x={318} y={mkStampH + 3.5} size={2.5} slant={SLANT}>Норма</GostText>
+          <GostText x={298} y={15} size={2.5} slant={SLANT}>Изм</GostText>
+          <GostText x={315} y={15} size={2.5} slant={SLANT}>Лист</GostText>
+          <GostText x={338} y={15} size={2.5} slant={SLANT}>Докум</GostText>
+          <GostText x={366} y={15} size={2.5} slant={SLANT}>Подп</GostText>
+          <GostText x={394} y={15} size={2.5} slant={SLANT}>Дата</GostText>
 
-          {/* Строка Б шапки */}
-          <GostText x={4} y={mkStampH + 10.5} size={2.6} slant={SLANT}>Б</GostText>
-          <line x1={mkXNameEnd} y1={mkStampH + 7} x2={mkXNameEnd} y2={mkStampH + 14} stroke="#000000" strokeWidth={T} />
-          <GostText x={108} y={mkStampH + 10.5} size={2.6} slant={SLANT}>Код, наименование оборудования</GostText>
-          {(() => {
-            let acc = mkXNameEnd;
-            return mkNormLabels.map((lbl, idx) => {
-              const wCol = mkNormWidths[idx];
-              const cx = acc + wCol / 2;
-              const lineX = acc;
-              acc += wCol;
-              return (
-                <g key={`mhb-${lbl}`}>
-                  {idx > 0 && <line x1={lineX} y1={mkStampH + 7} x2={lineX} y2={mkStampH + 14} stroke="#000000" strokeWidth={T} />}
-                  <GostText x={cx} y={mkStampH + 10.5} size={2.3} maxWidth={wCol - 1.2} slant={SLANT}>{lbl}</GostText>
-                </g>
-              );
-            });
-          })()}
-
-          {/* Строка К/М шапки */}
-          <GostText x={4} y={mkStampH + 17.5} size={2.3} slant={SLANT}>К/М</GostText>
-          <line x1={mkXNameEnd} y1={mkStampH + 14} x2={mkXNameEnd} y2={mkStampH + 21} stroke="#000000" strokeWidth={T} />
-          <GostText x={108} y={mkStampH + 17.5} size={2.5} maxWidth={180} slant={SLANT}>
-            Наименование детали, сб. единицы или материала
-          </GostText>
-          {(() => {
-            let acc = mkXNameEnd;
-            return mkKmLabels.map((lbl, idx) => {
-              const wCol = mkKmWidths[idx];
-              const cx = acc + wCol / 2;
-              const lineX = acc;
-              acc += wCol;
-              return (
-                <g key={`mhk-${lbl}`}>
-                  {idx > 0 && <line x1={lineX} y1={mkStampH + 14} x2={lineX} y2={mkStampH + 21} stroke="#000000" strokeWidth={T} />}
-                  <GostText x={cx} y={mkStampH + 17.5} size={2.4} maxWidth={wCol - 1.5} slant={SLANT}>{lbl}</GostText>
-                </g>
-              );
-            });
-          })()}
-
-          {/* Тело строк МК (50 строк по 10.5 мм = 525 мм, y=45..570 в локальных координатах, глобально y=50..575) */}
-          <rect
-            x={0}
-            y={mkStampH + mkHdrH}
-            width={mkW}
-            height={mkRowsCount * mkRowH}
-            fill="#ffffff"
-            stroke="#000000"
-            strokeWidth={S}
+          <TechCardTopStamp y={ML.topStripH} designation={designation} />
+          <MkTableHeader y={ML.topStripH + ML.stampH} />
+          <MkRowsBody
+            y={ML.topStripH + ML.stampH + ML.hdrH}
+            height={278 - (ML.topStripH + ML.stampH + ML.hdrH)}
+            rows={mkSheet1Rows}
           />
-          {/* Сквозные границы маркеров */}
-          <line x1={mkXMarker} y1={mkStampH + mkHdrH} x2={mkXMarker} y2={mkStampH + mkHdrH + mkRowsCount * mkRowH} stroke="#000000" strokeWidth={T} />
-          <line x1={mkXShop} y1={mkStampH + mkHdrH} x2={mkXShop} y2={mkStampH + mkHdrH + mkRowsCount * mkRowH} stroke="#000000" strokeWidth={T} />
-
-          {mkRows.map((row, idx) => {
-            const ryPos = mkStampH + mkHdrH + idx * mkRowH;
-            const cy = ryPos + mkRowH / 2;
-            const isOpA = row.marker === 'А';
-            const isOpB = row.marker === 'Б';
-            const isOpM = row.marker === 'М';
-            return (
-              <g key={`mkr-${idx}`}>
-                {idx > 0 && <line x1={0} y1={ryPos} x2={mkW} y2={ryPos} stroke="#000000" strokeWidth={T} />}
-                <GostText x={4} y={cy} size={2.6} slant={SLANT}>{row.marker}</GostText>
-                <GostText x={11.5} y={cy} size={2.4} slant={SLANT}>{row.rowNum}</GostText>
-
-                {isOpA && (
-                  <g>
-                    {[mkXSector, mkXRm, mkXOp, mkXNameStart, mkXNameEnd, mkXNameEnd + 85].map((cx) => (
-                      <line key={`ma-${idx}-${cx}`} x1={cx} y1={ryPos} x2={cx} y2={ryPos + mkRowH} stroke="#000000" strokeWidth={T} />
-                    ))}
-                    <GostText x={21} y={cy} size={2.6} slant={SLANT}>{row.shop ?? ''}</GostText>
-                    <GostText x={33} y={cy} size={2.6} slant={SLANT}>{row.sector ?? ''}</GostText>
-                    <GostText x={45} y={cy} size={2.6} slant={SLANT}>{row.workplace ?? ''}</GostText>
-                    <GostText x={58} y={cy} size={2.8} slant={SLANT}>{row.opNum ?? ''}</GostText>
-                    <GostText x={mkXNameStart + 2} y={cy} size={2.7} anchor="start" maxWidth={132} slant={SLANT}>
-                      {row.mainText}
-                    </GostText>
-                    <GostText x={mkXNameEnd + 42.5} y={cy} size={2.6} maxWidth={81} slant={SLANT}>
-                      {row.docCode ?? ''}
-                    </GostText>
-                  </g>
-                )}
-
-                {isOpB && (
-                  <g>
-                    <line x1={mkXNameEnd} y1={ryPos} x2={mkXNameEnd} y2={ryPos + mkRowH} stroke="#000000" strokeWidth={T} />
-                    <GostText x={mkXShop + 2} y={cy} size={2.7} anchor="start" maxWidth={182} slant={SLANT}>
-                      {row.mainText}
-                    </GostText>
-                    {(() => {
-                      let acc = mkXNameEnd;
-                      return (row.equipMeta ?? []).map((val, cIdx) => {
-                        const wCol = mkNormWidths[cIdx];
-                        const cx = acc + wCol / 2;
-                        const lx = acc;
-                        acc += wCol;
-                        return (
-                          <g key={`mb-${idx}-${cIdx}`}>
-                            {cIdx > 0 && <line x1={lx} y1={ryPos} x2={lx} y2={ryPos + mkRowH} stroke="#000000" strokeWidth={T} />}
-                            <GostText x={cx} y={cy} size={2.4} maxWidth={wCol - 1.2} slant={SLANT}>{val}</GostText>
-                          </g>
-                        );
-                      });
-                    })()}
-                  </g>
-                )}
-
-                {isOpM && (
-                  <g>
-                    <line x1={mkXNameEnd} y1={ryPos} x2={mkXNameEnd} y2={ryPos + mkRowH} stroke="#000000" strokeWidth={T} />
-                    <GostText x={mkXShop + 2} y={cy} size={2.7} anchor="start" maxWidth={182} slant={SLANT}>
-                      {row.mainText}
-                    </GostText>
-                    {(() => {
-                      let acc = mkXNameEnd;
-                      return (row.equipMeta ?? []).map((val, cIdx) => {
-                        const wCol = mkKmWidths[cIdx];
-                        const cx = acc + wCol / 2;
-                        const lx = acc;
-                        acc += wCol;
-                        return (
-                          <g key={`mm-${idx}-${cIdx}`}>
-                            {cIdx > 0 && <line x1={lx} y1={ryPos} x2={lx} y2={ryPos + mkRowH} stroke="#000000" strokeWidth={T} />}
-                            <GostText x={cx} y={cy} size={2.5} maxWidth={wCol - 1.5} slant={SLANT}>{val}</GostText>
-                          </g>
-                        );
-                      });
-                    })()}
-                  </g>
-                )}
-
-                {(row.marker === 'О' || row.marker === 'Т') && (
-                  <GostText x={mkXShop + 2} y={cy} size={2.6} anchor="start" maxWidth={mkW - mkXShop - 4} slant={SLANT}>
-                    {row.mainText}
-                  </GostText>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Нижняя строка названия МК (y=570..584 локально -> глобально 575..589) */}
-          <rect x={0} y={mkStampH + mkHdrH + mkRowsCount * mkRowH} width={mkW} height={14} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          <line
-            x1={26}
-            y1={mkStampH + mkHdrH + mkRowsCount * mkRowH}
-            x2={26}
-            y2={mkStampH + mkHdrH + mkRowsCount * mkRowH + 14}
-            stroke="#000000"
-            strokeWidth={S}
+          <CardFooterBar
+            y={278}
+            code="МК"
+            title={`Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`}
           />
-          <GostText x={13} y={mkStampH + mkHdrH + mkRowsCount * mkRowH + 7} size={6.0} slant={SLANT}>
-            МК
-          </GostText>
-          <GostText x={188} y={mkStampH + mkHdrH + mkRowsCount * mkRowH + 7} size={4.8} maxWidth={316} slant={SLANT}>
-            {`Маршрутная карта на ремонт детали «Опорный каток ${T170_PROJECT.partNumber}»`}
-          </GostText>
+        </g>
 
-          {/* Надписи под рамкой справа как в КОМПАС-3D */}
-          <GostText x={280} y={586.2} size={2.9} slant={SLANT}>Копировал</GostText>
-          <GostText x={339} y={586.2} size={2.9} slant={SLANT}>Формат   А1</GostText>
+        {/* ============================================================
+            ЧАСТЬ 4 (Q4: x=428..836, y=297..589): МК ЛИСТ 2 (строки 21..46)
+            ============================================================ */}
+        <g transform={`translate(${split.midX}, ${split.midY})`}>
+          <TechCardTopStamp y={0} designation={designation} />
+          <MkTableHeader y={ML.stampH} />
+          <MkRowsBody
+            y={ML.stampH + ML.hdrH}
+            height={278 - (ML.stampH + ML.hdrH)}
+            rows={mkSheet2Rows}
+          />
+          <CardFooterBar
+            y={278}
+            code="МК"
+            title={`Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`}
+          />
+
+          <GostText x={330} y={294.2} size={2.9} slant={SLANT}>Копировал</GostText>
+          <GostText x={394} y={294.2} size={2.9} slant={SLANT}>Формат   А1</GostText>
         </g>
       </GostSheetFrame>
     </svg>

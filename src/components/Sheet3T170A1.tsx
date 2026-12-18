@@ -166,6 +166,7 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
         offsetY={SHEET_PAPER_BLEED}
         topLeftDesignation={designation}
         showLeftMarginBoxes={true}
+        showOuterFormatBorder={false}
         showKompasWatermark={true}
       >
         {/* Заголовок листа над планом */}

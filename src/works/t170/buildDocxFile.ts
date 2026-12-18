@@ -28,17 +28,17 @@ function pngChunk(type: string, data: Uint8Array): Buffer {
 }
 
 /**
- * Pure-Node RGBA PNG generator for the 210x297 mm GOST outer frame (x=20..205, y=5..277 mm)
+ * Pure-Node RGBA PNG generator for the 210x297 mm KOMPAS-style outer frame (x=15..200, y=7..277 mm)
  * at 150 DPI (1240 x 1754 px), transparent interior so text renders cleanly underneath/above.
  */
 function buildGostOuterFramePngNode(): Uint8Array {
   const W = 1240;
   const H = 1754;
-  const x0 = Math.round((20 / 210) * W); // 118
-  const x1 = Math.round((205 / 210) * W); // 1210
-  const y0 = Math.round((5 / 297) * H); // 30
+  const x0 = Math.round((15 / 210) * W); // 89
+  const x1 = Math.round((200 / 210) * W); // 1181
+  const y0 = Math.round((7 / 297) * H); // 41
   const y1 = Math.round((277 / 297) * H); // 1636
-  const stroke = 4;
+  const stroke = 5; // crisp ~0.85 mm bold black line like KOMPAS-3D
 
   const rowStride = 1 + W * 4;
   const raw = Buffer.alloc(H * rowStride);

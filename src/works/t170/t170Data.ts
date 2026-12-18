@@ -575,7 +575,7 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
   {
     defectNum: 1,
     defectDesc: 'Износ цилиндрической поверхности катания (обода) по диаметру',
-    nominalDim: 'Ø 210_{-0,72}',
+    nominalDim: 'Ø 210 (-0,72)',
     permissibleDim: 'Ø 202,0',
     limitDim: 'Ø 198,0',
     byDrawing: '210',
@@ -588,7 +588,7 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
   {
     defectNum: 2,
     defectDesc: 'Износ внутренних торцов реборд (ширина ручья между буртами)',
-    nominalDim: '98^{+0,87}',
+    nominalDim: '98 (+0,87)',
     permissibleDim: '102,0',
     limitDim: '105,0',
     byDrawing: '98',
@@ -596,12 +596,12 @@ export const ROLLER_DEFECTS: RollerDefectRow[] = [
     usedPermissible: '102',
     controlMethod: 'Штангенциркуль ШЦ-II-250-0,05, шаблон',
     restorationMethod:
-      'Автоматическая наплавка боковых поверхностей реборд под флюсом АН-348А с последующим подрезанием торцов на токарном станке до размера 98^{+0,87} мм',
+      'Автоматическая наплавка боковых поверхностей реборд под флюсом АН-348А с последующим подрезанием торцов на токарном станке до размера 98 (+0,87) мм',
   },
   {
     defectNum: 3,
     defectDesc: 'Износ посадочных отверстий ступицы под наружные кольца подшипников (с обеих сторон)',
-    nominalDim: 'Ø 130^{+0,040}',
+    nominalDim: 'Ø 130 (+0,040)',
     permissibleDim: 'Ø 130,08',
     limitDim: 'Ø 130,15',
     byDrawing: '130',
@@ -682,7 +682,7 @@ export const ROLLER_ROUTE: RouteOperationRow[] = [
   },
   {
     opNum: '025',
-    opName: 'Токарная чистовая (обточка обода до Ø210h11, подрезка реборд 98^{+0,87})',
+    opName: 'Токарная чистовая (обточка обода до Ø210h11, подрезка реборд 98 (+0,87))',
     equipment: 'Токарно-винторезный станок 16К20',
     tooling: 'Оправка разжимная, проходной и подрезной резцы Т15К6',
     tMainMin: 7.8,

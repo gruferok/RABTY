@@ -383,6 +383,8 @@ export interface GostSheetFrameProps {
   offsetY?: number;
   topLeftDesignation?: string;
   showLeftMarginBoxes?: boolean;
+  /** Внешняя рамка формата по краю бумаги (в печати КОМПАС-3D обычно отсутствует) */
+  showOuterFormatBorder?: boolean;
   /** Надписи КОМПАС-3D на левом и нижнем полях листа как на оригинале */
   showKompasWatermark?: boolean;
   children?: React.ReactNode;
@@ -397,6 +399,7 @@ export const GostSheetFrame: React.FC<GostSheetFrameProps> = ({
   offsetY = 0,
   topLeftDesignation,
   showLeftMarginBoxes = true,
+  showOuterFormatBorder = true,
   showKompasWatermark = false,
   children,
 }) => {
@@ -418,16 +421,18 @@ export const GostSheetFrame: React.FC<GostSheetFrameProps> = ({
 
   return (
     <g transform={`translate(${offsetX}, ${offsetY})`}>
-      {/* Outer GOST format border (внешняя рамка формата по ГОСТ 2.301) */}
-      <rect
-        x={0}
-        y={0}
-        width={dim.width}
-        height={dim.height}
-        fill="none"
-        stroke="#000000"
-        strokeWidth={GOST_STROKES.outerFrame}
-      />
+      {/* Outer GOST format border (отключается для листов КОМПАС-3D без дополнительной рамки) */}
+      {showOuterFormatBorder && (
+        <rect
+          x={0}
+          y={0}
+          width={dim.width}
+          height={dim.height}
+          fill="none"
+          stroke="#000000"
+          strokeWidth={GOST_STROKES.outerFrame}
+        />
+      )}
 
       {/* Main GOST inner frame (0.7mm thick solid) */}
       <rect

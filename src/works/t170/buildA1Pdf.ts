@@ -13,20 +13,30 @@ import {
   T170_PROJECT,
 } from './t170Data';
 import {
+  T170_KKS_LAYOUT,
+  T170_MK_LAYOUT,
   T170_PLAN_BOXES,
   T170_PLAN_GEOMETRY,
   T170_PLAN_ZONE_EXPLICATION,
   T170_ROLLER_GEOMETRY,
+  T170_SHEET2_SPLIT,
   T170_SPEC_GROUPED_ENTRIES,
+  T170_STAMP_COLS,
   T170_TECH_REQ_LINES,
   T170_TEP_ROWS,
+  buildRollerMkSheets,
+  type RollerMkRow,
 } from './t170A1Layout';
 
 const PT_PER_MM = 72 / 25.4;
 
+function normalizeGostPdfText(text: string): string {
+  return text.replace(/[Øø]/g, '⌀').replace(/×/g, 'x');
+}
+
 function gostText(
   doc: jsPDF,
-  text: string,
+  rawText: string,
   x: number,
   y: number,
   gostHeightMm: number,
@@ -36,6 +46,7 @@ function gostText(
     angle?: number;
   },
 ) {
+  const text = normalizeGostPdfText(rawText);
   let ptSize = (gostHeightMm / GOST_FONT.capRatio) * PT_PER_MM;
   doc.setFontSize(ptSize);
   let actualCapMm = gostHeightMm;
@@ -125,14 +136,6 @@ function drawArrowV(
   }
 }
 
-function drawRoughnessMark(doc: jsPDF, x: number, y: number, label: string) {
-  doc.setLineWidth(GOST_STROKES.thin);
-  doc.line(x - 2.2, y - 3.8, x, y);
-  doc.line(x, y, x + 4.4, y - 7.6);
-  doc.line(x + 4.4, y - 7.6, x + 15.5, y - 7.6);
-  gostText(doc, label, x + 10.2, y - 10.2, 3.1, { maxWidth: 12 });
-}
-
 function drawPolygonHatch45(doc: jsPDF, pts: Array<[number, number]>, step = 3.2) {
   let minC = Infinity;
   let maxC = -Infinity;
@@ -193,8 +196,6 @@ function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string) {
   const frameBottom = marginTop + innerH;
 
   doc.setDrawColor(0, 0, 0);
-  doc.setLineWidth(GOST_STROKES.outerFrame);
-  doc.rect(0, 0, W, H, 'S');
   doc.setLineWidth(S);
   doc.rect(marginLeft, marginTop, innerW, innerH, 'S');
 
@@ -641,20 +642,249 @@ function renderSheet1Plan(doc: jsPDF) {
   });
 }
 
+function drawArc3Quarter(doc: jsPDF, cx: number, cy: number, r: number) {
+  const steps = 24;
+  const start = 0; // +X (0 rad)
+  const end = Math.PI * 1.5; // clockwise in PDF Y-down to top (270 deg)
+  let prevX = cx + r * Math.cos(start);
+  let prevY = cy + r * Math.sin(start);
+  for (let i = 1; i <= steps; i++) {
+    const a = start + ((end - start) * i) / steps;
+    const nx = cx + r * Math.cos(a);
+    const ny = cy + r * Math.sin(a);
+    doc.line(prevX, prevY, nx, ny);
+    prevX = nx;
+    prevY = ny;
+  }
+}
+
+function drawTechCardTopStamp(doc: jsPDF, x: number, y: number, designation: string) {
+  const S = GOST_STROKES.thick;
+  const T = GOST_STROKES.thin;
+  const cols = T170_STAMP_COLS;
+  const totalW = 408;
+  const h = 18;
+  const xPos: number[] = [];
+  let acc = 0;
+  for (const w of cols) {
+    xPos.push(acc);
+    acc += w;
+  }
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(S);
+  doc.rect(x, y, totalW, h, 'FD');
+
+  doc.setLineWidth(T);
+  doc.line(x, y + 6, x + xPos[11], y + 6);
+  doc.line(x, y + 12, x + xPos[11], y + 12);
+
+  xPos.slice(1).forEach((vx, idx) => {
+    doc.setLineWidth(idx === 10 || idx === 11 ? S : T);
+    doc.line(x + vx, y, x + vx, y + h);
+  });
+
+  gostText(doc, 'Разраб.', x + xPos[4] + 2, y + 3, 2.7, { align: 'left', maxWidth: 24 });
+  gostText(doc, 'Пров.', x + xPos[4] + 2, y + 9, 2.7, { align: 'left', maxWidth: 24 });
+  gostText(doc, 'Н. Контр.', x + xPos[4] + 2, y + 15, 2.7, { align: 'left', maxWidth: 24 });
+  gostText(doc, T170_PROJECT.studentShort, x + xPos[5] + 2, y + 3, 2.9, { align: 'left', maxWidth: 34 });
+  gostText(doc, T170_PROJECT.reviewerShort, x + xPos[5] + 2, y + 9, 2.9, { align: 'left', maxWidth: 34 });
+  gostText(doc, designation, x + xPos[11] + cols[11] / 2, y + 9, 4.2, { maxWidth: 102 });
+  gostText(
+    doc,
+    `${T170_PROJECT.institution} гр. ${T170_PROJECT.group}`,
+    x + xPos[12] + cols[12] / 2,
+    y + 9,
+    4.2,
+    { maxWidth: 74 },
+  );
+}
+
+function drawMkTableHeader(doc: jsPDF, x: number, y: number) {
+  const S = GOST_STROKES.thick;
+  const T = GOST_STROKES.thin;
+  const L = T170_MK_LAYOUT;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(S);
+  doc.rect(x, y, L.w, L.hdrH, 'FD');
+
+  doc.setLineWidth(T);
+  doc.line(x, y + 7, x + L.w, y + 7);
+  doc.line(x, y + 14, x + L.w, y + 14);
+  doc.line(x + L.xMarker, y, x + L.xMarker, y + L.hdrH);
+  doc.line(x + L.xNum, y, x + L.xNum, y + L.hdrH);
+  doc.line(x + L.xNameEnd, y, x + L.xNameEnd, y + L.hdrH);
+
+  // Строка А
+  [L.xShop, L.xSector, L.xRm, L.xOp].forEach((cx) => {
+    doc.line(x + cx, y, x + cx, y + 7);
+  });
+  gostText(doc, 'А', x + L.xMarker / 2, y + 3.5, 2.6);
+  gostText(doc, 'цех', x + L.xNum + 6, y + 3.5, 2.4);
+  gostText(doc, 'уч.', x + L.xShop + 6, y + 3.5, 2.4);
+  gostText(doc, 'РМ', x + L.xSector + 6, y + 3.5, 2.4);
+  gostText(doc, 'Опер.', x + L.xRm + 8, y + 3.5, 2.4);
+  gostText(doc, 'Код, наименование операции', x + (L.xOp + L.xNameEnd) / 2, y + 3.5, 2.6, {
+    maxWidth: 140,
+  });
+  gostText(doc, 'Обозначение документа', x + (L.xNameEnd + L.w) / 2, y + 3.5, 2.6, {
+    maxWidth: 184,
+  });
+
+  // Строка Б
+  gostText(doc, 'Б', x + L.xMarker / 2, y + 10.5, 2.6);
+  gostText(doc, 'Код, наименование оборудования', x + (L.xNum + L.xNameEnd) / 2, y + 10.5, 2.6, {
+    maxWidth: 188,
+  });
+  let acc = x + L.xNameEnd;
+  L.normLabels.forEach((lbl, idx) => {
+    const wCol = L.normWidths[idx];
+    if (idx > 0) doc.line(acc, y + 7, acc, y + 14);
+    gostText(doc, lbl, acc + wCol / 2, y + 10.5, 2.3, { maxWidth: wCol - 1.2 });
+    acc += wCol;
+  });
+
+  // Строка К/М
+  gostText(doc, 'К/М', x + L.xMarker / 2, y + 17.5, 2.3);
+  gostText(
+    doc,
+    'Наименование детали, сб. единицы или материала',
+    x + (L.xNum + L.xNameEnd) / 2,
+    y + 17.5,
+    2.5,
+    { maxWidth: 188 },
+  );
+  acc = x + L.xNameEnd;
+  L.kmLabels.forEach((lbl, idx) => {
+    const wCol = L.kmWidths[idx];
+    if (idx > 0) doc.line(acc, y + 14, acc, y + 21);
+    gostText(doc, lbl, acc + wCol / 2, y + 17.5, 2.4, { maxWidth: wCol - 1.5 });
+    acc += wCol;
+  });
+}
+
+function drawMkRowsBody(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  height: number,
+  rows: RollerMkRow[],
+) {
+  const S = GOST_STROKES.thick;
+  const T = GOST_STROKES.thin;
+  const L = T170_MK_LAYOUT;
+  const rowH = height / rows.length;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(S);
+  doc.rect(x, y, L.w, height, 'FD');
+
+  doc.setLineWidth(T);
+  doc.line(x + L.xMarker, y, x + L.xMarker, y + height);
+  doc.line(x + L.xNum, y, x + L.xNum, y + height);
+
+  rows.forEach((row, idx) => {
+    const ryPos = y + idx * rowH;
+    const cy = ryPos + rowH / 2;
+    const tickTop = ryPos + rowH - 1.3;
+    const tickBot = ryPos + rowH;
+
+    doc.setLineWidth(T);
+    if (idx > 0) doc.line(x, ryPos, x + L.w, ryPos);
+    if (row.marker) gostText(doc, row.marker, x + L.xMarker / 2, cy, 2.5);
+    gostText(doc, row.rowNum, x + (L.xMarker + L.xNum) / 2, cy, 2.3);
+
+    // Тонкие штрихи граф как на образце КОМПАС-3D (c499_mk.jpg)
+    doc.setLineWidth(0.18);
+    if (row.marker !== 'А' && row.marker !== 'Б' && row.marker !== 'М') {
+      [L.xShop, L.xSector, L.xRm, L.xOp, L.xNameEnd].forEach((cx) => {
+        doc.line(x + cx, tickTop, x + cx, tickBot);
+      });
+    }
+    if (row.marker !== 'Б' && row.marker !== 'М') {
+      let acc = x + L.xNameEnd;
+      L.normWidths.slice(0, -1).forEach((wCol) => {
+        acc += wCol;
+        doc.line(acc, tickTop, acc, tickBot);
+      });
+    }
+
+    doc.setLineWidth(T);
+    if (row.marker === 'А') {
+      [L.xShop, L.xSector, L.xRm, L.xOp, L.xNameEnd].forEach((cx) => {
+        doc.line(x + cx, ryPos, x + cx, ryPos + rowH);
+      });
+      gostText(doc, row.shop ?? '', x + (L.xNum + L.xShop) / 2, cy, 2.5);
+      gostText(doc, row.sector ?? '', x + (L.xShop + L.xSector) / 2, cy, 2.5);
+      gostText(doc, row.workplace ?? '', x + (L.xSector + L.xRm) / 2, cy, 2.5);
+      gostText(doc, row.opNum ?? '', x + (L.xRm + L.xOp) / 2, cy, 2.6);
+      gostText(doc, row.mainText, x + L.xOp + 2, cy, 2.6, { align: 'left', maxWidth: 140 });
+      gostText(doc, row.docCode ?? '', x + (L.xNameEnd + L.w) / 2, cy, 2.5, { maxWidth: 184 });
+    } else if (row.marker === 'Б') {
+      doc.line(x + L.xNameEnd, ryPos, x + L.xNameEnd, ryPos + rowH);
+      gostText(doc, row.mainText, x + L.xNum + 2, cy, 2.6, { align: 'left', maxWidth: 191 });
+      let acc = x + L.xNameEnd;
+      (row.equipMeta ?? []).forEach((val, cIdx) => {
+        const wCol = L.normWidths[cIdx];
+        if (cIdx > 0) doc.line(acc, ryPos, acc, ryPos + rowH);
+        gostText(doc, val, acc + wCol / 2, cy, 2.35, { maxWidth: wCol - 1.2 });
+        acc += wCol;
+      });
+    } else if (row.marker === 'М') {
+      doc.line(x + L.xNameEnd, ryPos, x + L.xNameEnd, ryPos + rowH);
+      gostText(doc, row.mainText, x + L.xNum + 2, cy, 2.6, { align: 'left', maxWidth: 191 });
+      let acc = x + L.xNameEnd;
+      (row.equipMeta ?? []).forEach((val, cIdx) => {
+        const wCol = L.kmWidths[cIdx];
+        if (cIdx > 0) doc.line(acc, ryPos, acc, ryPos + rowH);
+        gostText(doc, val, acc + wCol / 2, cy, 2.45, { maxWidth: wCol - 1.5 });
+        acc += wCol;
+      });
+    } else if (row.marker === 'О' || row.marker === 'Т') {
+      gostText(doc, row.mainText, x + L.xNum + 2, cy - 0.35, 2.45, {
+        align: 'left',
+        maxWidth: L.w - L.xNum - 4,
+      });
+    }
+  });
+}
+
+function drawCardFooterBar(doc: jsPDF, x: number, y: number, code: string, title: string) {
+  const S = GOST_STROKES.thick;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(S);
+  doc.rect(x, y, 408, 14, 'FD');
+  doc.line(x + 38, y, x + 38, y + 14);
+  gostText(doc, code, x + 19, y + 7, 5.8);
+  gostText(doc, title, x + 223, y + 7, 4.8, { maxWidth: 356 });
+}
+
 function renderSheet2Roller(doc: jsPDF) {
   const S = GOST_STROKES.thick;
   const M = GOST_STROKES.medium;
   const T = GOST_STROKES.thin;
   const designation = T170_PROJECT.partDesignation; // КР 23.02.04.1370-26 КЗ
+  const split = T170_SHEET2_SPLIT;
+  const { sheet1: mkSheet1Rows, sheet2: mkSheet2Rows } = buildRollerMkSheets(
+    ROLLER_ROUTE,
+    designation,
+  );
 
   drawGostSheetBase(doc, designation);
 
-  // Внутреннее разбиение зон А / B / C
+  // Разделение листа на 4 равные части (2×2): Q1 Деталь, Q2 ККС, Q3 МК (01..20), Q4 МК (21..46)
   doc.setLineWidth(S);
-  doc.line(486, 5, 486, 589);
-  doc.line(20, 352, 486, 352);
+  doc.line(split.midX, split.frameY, split.midX, split.frameY + split.frameH);
+  doc.line(split.frameX, split.midY, split.frameX + split.frameW, split.midY);
 
-  // ================= ЗОНА A: ОПОРНЫЙ КАТОК (М 1:1) =================
+  // ============================================================
+  // ЧАСТЬ 1 (Q1: x=20..428, y=5..297): ЧЕРТЁЖ ОПОРНОГО КАТКА (М 1:1,25)
+  // ============================================================
   const {
     rx,
     ry,
@@ -674,25 +904,28 @@ function renderSheet2Roller(doc: jsPDF) {
     boltMinorHalf,
     boltMajorHalf,
     boltCount,
+    scaleLabel,
   } = T170_ROLLER_GEOMETRY;
   const xL = rx - halfW;
   const xR = rx + halfW;
   const xGL = rx - halfGroove;
   const xGR = rx + halfGroove;
 
-  doc.setLineDashPattern([10, 2, 1.2, 2], 0);
+  // Осевые линии главного вида
+  doc.setLineDashPattern([8, 1.8, 1, 1.8], 0);
   doc.setLineWidth(GOST_STROKES.hairline);
-  doc.line(xL - 25, ry, xR + 24, ry);
-  doc.line(rx, ry - rFlange - 10, rx, ry + rFlange + 8);
+  doc.line(xL - 16, ry, xR + 16, ry);
+  doc.line(rx, ry - rFlange - 8, rx, ry + rFlange + 6);
   doc.setLineDashPattern([], 0);
 
+  // Штриховка 45° верхней половины разреза
   const upperPoly: Array<[number, number]> = [
     [xL, ry - rCone],
     [xL, ry - rFlange],
-    [xGL - 4, ry - rFlange],
+    [xGL - 3.2, ry - rFlange],
     [xGL, ry - rTread],
     [xGR, ry - rTread],
-    [xGR + 4, ry - rFlange],
+    [xGR + 3.2, ry - rFlange],
     [xR, ry - rFlange],
     [xR, ry - rCone],
     [xR - chamferLen, ry - rBore],
@@ -702,7 +935,7 @@ function renderSheet2Roller(doc: jsPDF) {
     [xL + boreDepth, ry - rBore],
     [xL + chamferLen, ry - rBore],
   ];
-  drawPolygonHatch45(doc, upperPoly, 3.2);
+  drawPolygonHatch45(doc, upperPoly, 2.8);
   doc.setLineWidth(S);
   for (let i = 0; i < upperPoly.length; i++) {
     const p1 = upperPoly[i];
@@ -710,18 +943,24 @@ function renderSheet2Roller(doc: jsPDF) {
     doc.line(p1[0], p1[1], p2[0], p2[1]);
   }
 
-  // Глухие отверстия М12-6H
+  // Глухие резьбовые отверстия М12-6H в разрезе
   [
     { startX: xL, dir: 1 },
     { startX: xR, dir: -1 },
   ].forEach((h) => {
     const yC = ry - boltRadius;
-    const xThreadEnd = h.startX + h.dir * (boltDepth - 3.5);
+    const xThreadEnd = h.startX + h.dir * (boltDepth - 2.8);
     const xDrillStart = h.startX + h.dir * boltDepth;
-    const xTip = h.startX + h.dir * (boltDepth + 3.0);
+    const xTip = h.startX + h.dir * (boltDepth + 2.4);
 
     doc.setFillColor(255, 255, 255);
-    doc.rect(Math.min(h.startX, xDrillStart), yC - boltMinorHalf, Math.abs(xDrillStart - h.startX), boltMinorHalf * 2, 'F');
+    doc.rect(
+      Math.min(h.startX, xDrillStart),
+      yC - boltMinorHalf,
+      Math.abs(xDrillStart - h.startX),
+      boltMinorHalf * 2,
+      'F',
+    );
     doc.triangle(xDrillStart, yC - boltMinorHalf, xTip, yC, xDrillStart, yC + boltMinorHalf, 'F');
 
     doc.setLineWidth(S);
@@ -736,20 +975,20 @@ function renderSheet2Roller(doc: jsPDF) {
     doc.line(h.startX, yC - boltMajorHalf, xThreadEnd, yC - boltMajorHalf);
     doc.line(h.startX, yC + boltMajorHalf, xThreadEnd, yC + boltMajorHalf);
 
-    doc.setLineDashPattern([4, 1.2, 0.6, 1.2], 0);
+    doc.setLineDashPattern([3.5, 1, 0.5, 1], 0);
     doc.setLineWidth(GOST_STROKES.hairline);
-    doc.line(h.startX - h.dir * 5, yC, xTip + h.dir * 4, yC);
+    doc.line(h.startX - h.dir * 4, yC, xTip + h.dir * 3, yC);
     doc.setLineDashPattern([], 0);
   });
 
-  // Нижний внешний вид
+  // Нижняя половина (внешний вид)
   const lowerPts: Array<[number, number]> = [
     [xL, ry],
     [xL, ry + rFlange],
-    [xGL - 4, ry + rFlange],
+    [xGL - 3.2, ry + rFlange],
     [xGL, ry + rTread],
     [xGR, ry + rTread],
-    [xGR + 4, ry + rFlange],
+    [xGR + 3.2, ry + rFlange],
     [xR, ry + rFlange],
     [xR, ry],
   ];
@@ -758,81 +997,91 @@ function renderSheet2Roller(doc: jsPDF) {
     doc.line(lowerPts[i][0], lowerPts[i][1], lowerPts[i + 1][0], lowerPts[i + 1][1]);
   }
   doc.setLineWidth(M);
-  doc.line(xGL - 4, ry, xGL - 4, ry + rFlange);
+  doc.line(xGL - 3.2, ry, xGL - 3.2, ry + rFlange);
   doc.line(xGL, ry, xGL, ry + rTread);
   doc.line(xGR, ry, xGR, ry + rTread);
-  doc.line(xGR + 4, ry, xGR + 4, ry + rFlange);
+  doc.line(xGR + 3.2, ry, xGR + 3.2, ry + rFlange);
 
-  // Размеры
+  // Размеры главного вида
   doc.setLineWidth(T);
-  doc.line(xGL, ry - rTread, xL - 14, ry - rTread);
-  doc.line(xGL, ry + rTread, xL - 14, ry + rTread);
-  drawArrowV(doc, xL - 10, ry - rTread, ry + rTread, true);
-  gostText(doc, 'Ø210h11', xL - 13.5, ry - 24, 4.0, { angle: 90 });
+  doc.line(xGL, ry - rTread, xL - 11, ry - rTread);
+  doc.line(xGL, ry + rTread, xL - 11, ry + rTread);
+  drawArrowV(doc, xL - 8, ry - rTread, ry + rTread, true, 3.0, 0.65);
+  gostText(doc, 'Ø210h11', xL - 11, ry - 20, 3.4, { angle: 90 });
 
-  doc.line(xL, ry - rFlange, xL - 23, ry - rFlange);
-  doc.line(xL, ry + rFlange, xL - 23, ry + rFlange);
-  drawArrowV(doc, xL - 19, ry - rFlange, ry + rFlange, true);
-  gostText(doc, 'Ø246', xL - 22.5, ry - 24, 4.0, { angle: 90 });
+  doc.line(xL, ry - rFlange, xL - 20, ry - rFlange);
+  doc.line(xL, ry + rFlange, xL - 20, ry + rFlange);
+  drawArrowV(doc, xL - 17, ry - rFlange, ry + rFlange, true, 3.0, 0.65);
+  gostText(doc, 'Ø246', xL - 20, ry - 20, 3.4, { angle: 90 });
 
-  doc.line(xR - chamferLen, ry - rBore, xR + 13, ry - rBore);
-  drawArrowV(doc, xR + 9.5, ry - rBore, ry + 7, false);
-  gostText(doc, 'Ø130H7', xR + 6.5, ry - 32, 3.8, { angle: 90 });
+  doc.line(xR - chamferLen, ry - rBore, xR + 10, ry - rBore);
+  drawArrowV(doc, xR + 7.5, ry - rBore, ry + 6, false, 3.0, 0.65);
+  gostText(doc, 'Ø130H7', xR + 4.8, ry - 24, 3.2, { angle: 90 });
 
-  doc.line(xR - boreDepth, ry - rInner, xR + 23, ry - rInner);
-  drawArrowV(doc, xR + 19.5, ry - rInner, ry + 7, false);
-  gostText(doc, 'Ø86', xR + 16.5, ry - 22, 3.8, { angle: 90 });
+  doc.line(xR - boreDepth, ry - rInner, xR + 19, ry - rInner);
+  drawArrowV(doc, xR + 16.5, ry - rInner, ry + 6, false, 3.0, 0.65);
+  gostText(doc, 'Ø86', xR + 13.8, ry - 16, 3.2, { angle: 90 });
 
-  doc.line(xGL, ry + rTread, xGL, ry + rFlange + 13);
-  doc.line(xGR, ry + rTread, xGR, ry + rFlange + 13);
-  drawArrowH(doc, xGL, xGR, ry + rFlange + 9.5);
-  gostText(doc, '98', rx - 3.0, ry + rFlange + 6.3, 3.8);
-  gostText(doc, '+0,87', rx + 0.8, ry + rFlange + 4.8, 2.4, { align: 'left' });
+  // 98 +0,87
+  doc.line(xGL, ry + rTread, xGL, ry + rFlange + 10.5);
+  doc.line(xGR, ry + rTread, xGR, ry + rFlange + 10.5);
+  drawArrowH(doc, xGL, xGR, ry + rFlange + 8.0, 3.0, 0.65);
+  gostText(doc, '98', rx - 3.0, ry + rFlange + 5.2, 3.3);
+  gostText(doc, '+0,87', rx + 1.2, ry + rFlange + 3.9, 2.2, { align: 'left' });
 
-  doc.line(xL, ry + rFlange, xL, ry + rFlange + 23);
-  doc.line(xR, ry + rFlange, xR, ry + rFlange + 23);
-  drawArrowH(doc, xL, xR, ry + rFlange + 19.5);
-  gostText(doc, '166', rx, ry + rFlange + 16.3, 4.0);
+  // 166
+  doc.line(xL, ry + rFlange, xL, ry + rFlange + 19);
+  doc.line(xR, ry + rFlange, xR, ry + rFlange + 19);
+  drawArrowH(doc, xL, xR, ry + rFlange + 16.5, 3.0, 0.65);
+  gostText(doc, '166', rx, ry + rFlange + 13.7, 3.5);
 
-  drawRoughnessMark(doc, rx + 14, ry - rTread, 'Ra 3,2');
-  drawRoughnessMark(doc, xR + 1, ry - rBore, 'Ra 1,6');
+  // Шероховатость (под масштаб 1:1,25)
+  doc.setLineWidth(T);
+  const drawCompactRoughness = (mx: number, my: number, lbl: string) => {
+    doc.line(mx - 1.8, my - 3.2, mx, my);
+    doc.line(mx, my, mx + 3.6, my - 6.2);
+    doc.line(mx + 3.6, my - 6.2, mx + 13.0, my - 6.2);
+    gostText(doc, lbl, mx + 8.4, my - 8.4, 2.7, { maxWidth: 10.5 });
+  };
+  drawCompactRoughness(rx + 12, ry - rTread, 'Ra 3,2');
+  drawCompactRoughness(xR + 1, ry - rBore, 'Ra 1,6');
 
   // Выноски Деф. 1, 2, 3, 5
   doc.setFillColor(0, 0, 0);
   doc.setLineWidth(T);
-  doc.circle(rx - 26, ry - rTread, 0.7, 'F');
-  doc.line(rx - 26, ry - rTread, rx - 36, ry - rFlange - 12);
-  doc.line(rx - 36, ry - rFlange - 12, rx - 54, ry - rFlange - 12);
-  gostText(doc, 'Деф. 1', rx - 45, ry - rFlange - 14.8, 3.6);
+  doc.circle(rx - 18, ry - rTread, 0.65, 'F');
+  doc.line(rx - 18, ry - rTread, rx - 12, 16);
+  doc.line(rx - 12, 16, rx + 12, 16);
+  gostText(doc, 'Деф. 1', rx, 13.2, 3.2);
 
-  doc.circle(xGL, ry + rTread + 8, 0.7, 'F');
-  doc.line(xGL, ry + rTread + 8, xGL - 18, ry + rFlange + 6);
-  doc.line(xGL - 18, ry + rFlange + 6, xL + 2, ry + rFlange + 6);
-  gostText(doc, 'Деф. 2', xL + 11, ry + rFlange + 3.2, 3.6);
+  doc.circle(xGL, ry + rTread - 14, 0.65, 'F');
+  doc.line(xGL, ry + rTread - 14, xGL + 14, ry + rTread - 26);
+  doc.line(xGL + 14, ry + rTread - 26, xGL + 38, ry + rTread - 26);
+  gostText(doc, 'Деф. 2', xGL + 26, ry + rTread - 28.8, 3.1);
 
-  doc.circle(xL + 22, ry - rBore, 0.7, 'F');
-  doc.line(xL + 22, ry - rBore, xL - 8, ry - rFlange - 6);
-  doc.line(xL - 8, ry - rFlange - 6, xL - 30, ry - rFlange - 6);
-  gostText(doc, 'Деф. 3', xL - 19, ry - rFlange - 8.8, 3.6);
+  doc.circle(xL + 16, ry - rBore, 0.65, 'F');
+  doc.line(xL + 16, ry - rBore, xL + 2, 25);
+  doc.line(xL + 2, 25, xL - 22, 25);
+  gostText(doc, 'Деф. 3', xL - 10, 22.2, 3.1);
 
-  doc.circle(xR - 5, ry - (rBore + rCone) / 2, 0.7, 'F');
-  doc.line(xR - 5, ry - (rBore + rCone) / 2, xR + 12, ry - rFlange - 10);
-  doc.line(xR + 12, ry - rFlange - 10, xR + 34, ry - rFlange - 10);
-  gostText(doc, 'Деф. 5', xR + 23, ry - rFlange - 12.8, 3.5);
-  gostText(doc, 'Ø146×15°', xR + 23, ry - rFlange - 7.0, 3.0);
+  doc.circle(xR - 4, ry - (rBore + rCone) / 2, 0.65, 'F');
+  doc.line(xR - 4, ry - (rBore + rCone) / 2, xR + 10, 19);
+  doc.line(xR + 10, 19, xR + 34, 19);
+  gostText(doc, 'Деф. 5', xR + 22, 16.2, 3.1);
+  gostText(doc, 'Ø146×15°', xR + 22, 21.8, 2.7);
 
-  // Вид сбоку (sideCx=356, sideCy=152)
-  doc.setLineDashPattern([10, 2, 1.2, 2], 0);
+  // Вид сбоку в Q1 (sideCx=320, sideCy=126)
+  doc.setLineDashPattern([8, 1.8, 1, 1.8], 0);
   doc.setLineWidth(GOST_STROKES.hairline);
-  doc.line(sideCx - rFlange - 8, sideCy, sideCx + rFlange + 6, sideCy);
-  doc.line(sideCx, sideCy - rFlange - 8, sideCx, sideCy + rFlange + 8);
+  doc.line(sideCx - rFlange - 6, sideCy, sideCx + rFlange + 6, sideCy);
+  doc.line(sideCx, sideCy - rFlange - 6, sideCx, sideCy + rFlange + 6);
   doc.setLineDashPattern([], 0);
 
   doc.setLineWidth(S);
   doc.circle(sideCx, sideCy, rFlange, 'S');
   doc.setLineWidth(M);
   doc.circle(sideCx, sideCy, rTread, 'S');
-  doc.setLineDashPattern([8, 2, 1, 2], 0);
+  doc.setLineDashPattern([7, 1.8, 0.8, 1.8], 0);
   doc.setLineWidth(GOST_STROKES.hairline);
   doc.circle(sideCx, sideCy, boltRadius, 'S');
   doc.setLineDashPattern([], 0);
@@ -850,11 +1099,11 @@ function renderSheet2Roller(doc: jsPDF) {
     doc.setLineWidth(S);
     doc.circle(hx, hy, boltMinorHalf, 'FD');
     doc.setLineWidth(T);
-    doc.circle(hx, hy, boltMajorHalf, 'S');
-    const dx = Math.cos(ang) * 9;
-    const dy = Math.sin(ang) * 9;
-    const pxp = -Math.sin(ang) * 9;
-    const pyp = Math.cos(ang) * 9;
+    drawArc3Quarter(doc, hx, hy, boltMajorHalf);
+    const dx = Math.cos(ang) * 7.5;
+    const dy = Math.sin(ang) * 7.5;
+    const pxp = -Math.sin(ang) * 7.5;
+    const pyp = Math.cos(ang) * 7.5;
     doc.setLineWidth(GOST_STROKES.hairline);
     doc.line(hx - dx, hy - dy, hx + dx, hy + dy);
     doc.line(hx - pxp, hy - pyp, hx + pxp, hy + pyp);
@@ -865,396 +1114,206 @@ function renderSheet2Roller(doc: jsPDF) {
   const d4Hy = sideCy + boltRadius * Math.sin(d4Ang);
   doc.setFillColor(0, 0, 0);
   doc.setLineWidth(T);
-  doc.circle(d4Hx, d4Hy, 0.7, 'F');
-  doc.line(d4Hx, d4Hy, sideCx + 84, sideCy - rFlange - 6);
-  doc.line(sideCx + 84, sideCy - rFlange - 6, sideCx + 116, sideCy - rFlange - 6);
-  gostText(doc, 'Деф. 4 (8 отв. М12)', sideCx + 100, sideCy - rFlange - 9.0, 3.4, { maxWidth: 30 });
+  doc.circle(d4Hx, d4Hy, 0.65, 'F');
+  doc.line(d4Hx, d4Hy, sideCx + 66, 18);
+  doc.line(sideCx + 66, 18, sideCx + 96, 18);
+  gostText(doc, 'Деф. 4 (8 отв. М12)', sideCx + 81, 15.2, 3.0, { maxWidth: 28 });
 
-  // Технические требования слева от собственного штампа Форма 1
-  gostText(doc, 'Технические требования', 160, 302.5, 3.6);
+  // Технические требования (снизу слева в Q1: x=24..238, y=249..293)
+  gostText(doc, 'Технические требования', 131, 249.5, 3.3);
   doc.setLineWidth(T);
-  doc.line(134, 305, 186, 305);
-  T170_TECH_REQ_LINES.slice(0, 7).forEach((line, idx) => {
-    gostText(doc, line, 25, 310.2 + idx * 5.6, 2.8, { align: 'left', maxWidth: 270 });
+  doc.line(108, 251.8, 154, 251.8);
+  T170_TECH_REQ_LINES.forEach((line, idx) => {
+    gostText(doc, line, 24, 256.0 + idx * 4.55, 2.35, { align: 'left', maxWidth: 214 });
   });
 
-  // Собственный штамп Форма 1 детали (301, 297)
-  drawForm1TitleBlock(doc, 301, 297, {
+  // Форма 1 в правом нижнем углу Q1 (x=243, y=242 -> вплотную к разделителям 428 и 297)
+  drawForm1TitleBlock(doc, split.midX - 185, split.midY - 55, {
     designation,
     titleLines: ['Опорный каток'],
     materialLine: T170_PROJECT.partMaterial,
     massValue: '48,5',
-    scale: '1:1',
+    scale: scaleLabel,
     sheetNum: '2',
     sheetCount: '2',
     showBottomNotes: false,
   });
 
-  // ================= ЗОНА B: ККС (x=20..486, y=352..589) =================
-  const kksX = 20;
-  const kksY = 352;
-  const kksW = 466;
-  const kksStampH = 20;
-  const kksHdrH = 22;
-  const kksRowH = 13;
-  const kksRowsCount = 15;
-  const kksCols = [0, 18, 123, 218, 254, 290, 326, 466];
+  // ============================================================
+  // ЧАСТЬ 2 (Q2: x=20..428, y=297..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
+  // ============================================================
+  const K = T170_KKS_LAYOUT;
+  const q2x = split.frameX;
+  const q2y = split.midY;
 
+  drawTechCardTopStamp(doc, q2x, q2y, designation);
+
+  // Шапка ККС (y=18..40, высота 22 мм)
+  const kHdrY = q2y + K.stampH;
   doc.setFillColor(255, 255, 255);
   doc.setLineWidth(S);
-  doc.rect(kksX, kksY, kksW, kksStampH, 'FD');
-  doc.line(kksX + 175, kksY, kksX + 175, kksY + kksStampH);
-  doc.line(kksX + 370, kksY, kksX + 370, kksY + kksStampH);
-  [5, 10, 15].forEach((ryOff) => {
-    doc.setLineWidth(ryOff === 5 ? S : T);
-    doc.line(kksX, kksY + ryOff, kksX + 175, kksY + ryOff);
-  });
+  doc.rect(q2x, kHdrY, K.w, K.hdrH, 'FD');
   doc.setLineWidth(T);
-  [28, 86, 132].forEach((cx) => doc.line(kksX + cx, kksY, kksX + cx, kksY + kksStampH));
-
-  gostText(doc, 'Должность', kksX + 14, kksY + 2.5, 2.7);
-  gostText(doc, 'Фамилия', kksX + 57, kksY + 2.5, 2.7);
-  gostText(doc, 'Подп.', kksX + 109, kksY + 2.5, 2.7);
-  gostText(doc, 'Дата', kksX + 153.5, kksY + 2.5, 2.7);
-  gostText(doc, 'Разраб.', kksX + 2, kksY + 7.5, 2.8, { align: 'left' });
-  gostText(doc, T170_PROJECT.studentShort, kksX + 30, kksY + 7.5, 2.9, { align: 'left' });
-  gostText(doc, 'Пров.', kksX + 2, kksY + 12.5, 2.8, { align: 'left' });
-  gostText(doc, T170_PROJECT.reviewerShort, kksX + 30, kksY + 12.5, 2.9, { align: 'left' });
-  gostText(doc, 'Н. Контр.', kksX + 2, kksY + 17.5, 2.8, { align: 'left' });
-
-  doc.line(kksX + 175, kksY + 11, kksX + 370, kksY + 11);
-  gostText(doc, designation, kksX + 272.5, kksY + 5.5, 4.4, { maxWidth: 185 });
-  gostText(doc, 'Карта контроля и сортировки (ККС)', kksX + 272.5, kksY + 15.5, 3.6, { maxWidth: 185 });
-  gostText(doc, `${T170_PROJECT.institution} гр. ${T170_PROJECT.group}`, kksX + 418, kksY + 10, 4.8, {
-    maxWidth: 90,
-  });
-
-  // Шапка ККС
-  doc.setLineWidth(S);
-  doc.rect(kksX, kksY + kksStampH, kksW, kksHdrH, 'FD');
-  doc.setLineWidth(T);
-  [kksCols[1], kksCols[2], kksCols[3], kksCols[6]].forEach((cx) =>
-    doc.line(kksX + cx, kksY + kksStampH, kksX + cx, kksY + kksStampH + kksHdrH),
+  [K.cols[1], K.cols[2], K.cols[3], K.cols[6]].forEach((cx) =>
+    doc.line(q2x + cx, kHdrY, q2x + cx, kHdrY + K.hdrH),
   );
-  doc.line(kksX + kksCols[3], kksY + kksStampH + 6, kksX + kksCols[6], kksY + kksStampH + 6);
-  doc.line(kksX + kksCols[3], kksY + kksStampH + 12, kksX + kksCols[6], kksY + kksStampH + 12);
-  doc.line(kksX + kksCols[4], kksY + kksStampH + 12, kksX + kksCols[4], kksY + kksStampH + kksHdrH);
-  doc.line(kksX + kksCols[5], kksY + kksStampH + 12, kksX + kksCols[5], kksY + kksStampH + kksHdrH);
+  doc.line(q2x + K.cols[3], kHdrY + 6, q2x + K.cols[6], kHdrY + 6);
+  doc.line(q2x + K.cols[3], kHdrY + 12, q2x + K.cols[6], kHdrY + 12);
+  doc.line(q2x + K.cols[4], kHdrY + 12, q2x + K.cols[4], kHdrY + K.hdrH);
+  doc.line(q2x + K.cols[5], kHdrY + 12, q2x + K.cols[5], kHdrY + K.hdrH);
 
-  gostText(doc, '№', kksX + 9, kksY + kksStampH + 8.5, 2.7);
-  gostText(doc, 'поз.', kksX + 9, kksY + kksStampH + 13.5, 2.6);
-  gostText(doc, 'Наименование дефектов', kksX + 70.5, kksY + kksStampH + 11, 3.1, { maxWidth: 100 });
-  gostText(doc, 'Способ обнаружения', kksX + 170.5, kksY + kksStampH + 8.5, 2.9, { maxWidth: 90 });
-  gostText(doc, 'дефектов, инструмент', kksX + 170.5, kksY + kksStampH + 13.5, 2.9, { maxWidth: 90 });
-  gostText(doc, 'Размеры, мм', kksX + 272, kksY + kksStampH + 3, 2.9);
-  gostText(doc, 'допустимые без ремонта', kksX + 272, kksY + kksStampH + 9, 2.7);
-  gostText(doc, 'по чертежу', kksX + 236, kksY + kksStampH + 17, 2.6, { maxWidth: 34 });
-  gostText(doc, 'новый', kksX + 272, kksY + kksStampH + 17, 2.6, { maxWidth: 34 });
-  gostText(doc, 'бывшие в', kksX + 308, kksY + kksStampH + 15.3, 2.4, { maxWidth: 34 });
-  gostText(doc, 'эксплуатации', kksX + 308, kksY + kksStampH + 19.2, 2.4, { maxWidth: 34 });
-  gostText(doc, 'Заключение и способ', kksX + 396, kksY + kksStampH + 8.5, 3.0, { maxWidth: 134 });
-  gostText(doc, 'устранения дефектов', kksX + 396, kksY + kksStampH + 13.5, 3.0, { maxWidth: 134 });
+  gostText(doc, '№', q2x + 9, kHdrY + 8.5, 2.7, { maxWidth: 16 });
+  gostText(doc, 'позиции', q2x + 9, kHdrY + 13.5, 2.5, { maxWidth: 16 });
+  gostText(doc, 'Наименование', q2x + 52, kHdrY + 8.5, 2.9, { maxWidth: 64 });
+  gostText(doc, 'дефектов', q2x + 52, kHdrY + 13.5, 2.9, { maxWidth: 64 });
+  gostText(doc, 'Способ обнаружения', q2x + 130, kHdrY + 8.5, 2.8, { maxWidth: 84 });
+  gostText(doc, 'дефектов, инструмент', q2x + 130, kHdrY + 13.5, 2.7, { maxWidth: 84 });
 
-  // Тело ККС
+  gostText(doc, 'Размеры, мм', q2x + 225, kHdrY + 3, 2.8, { maxWidth: 98 });
+  gostText(doc, 'допустимые без ремонта', q2x + 225, kHdrY + 9, 2.6, { maxWidth: 98 });
+  gostText(doc, 'по чертежу', q2x + 191, kHdrY + 17, 2.5, { maxWidth: 32 });
+  gostText(doc, 'новый', q2x + 225, kHdrY + 17, 2.5, { maxWidth: 32 });
+  gostText(doc, 'бывшие в', q2x + 259, kHdrY + 15.2, 2.3, { maxWidth: 32 });
+  gostText(doc, 'эксплуатации', q2x + 259, kHdrY + 19.0, 2.2, { maxWidth: 32 });
+
+  gostText(doc, 'Заключение и способ', q2x + 342, kHdrY + 8.5, 2.9, { maxWidth: 126 });
+  gostText(doc, 'устранения дефектов', q2x + 342, kHdrY + 13.5, 2.9, { maxWidth: 126 });
+
+  // Тело ККС: 17 строк × 14 мм = 238 мм
+  const kBodyY = kHdrY + K.hdrH;
   doc.setLineWidth(S);
-  doc.rect(kksX, kksY + kksStampH + kksHdrH, kksW, kksRowsCount * kksRowH, 'FD');
+  doc.rect(q2x, kBodyY, K.w, K.rowsCount * K.rowH, 'FD');
   doc.setLineWidth(T);
-  kksCols.slice(1, -1).forEach((cx) =>
-    doc.line(kksX + cx, kksY + kksStampH + kksHdrH, kksX + cx, kksY + kksStampH + kksHdrH + kksRowsCount * kksRowH),
+  K.cols.slice(1, -1).forEach((cx) =>
+    doc.line(q2x + cx, kBodyY, q2x + cx, kBodyY + K.rowsCount * K.rowH),
   );
-  for (let idx = 0; idx < kksRowsCount; idx++) {
-    const ryPos = kksY + kksStampH + kksHdrH + idx * kksRowH;
-    if (idx > 0) doc.line(kksX, ryPos, kksX + kksW, ryPos);
+
+  for (let idx = 0; idx < K.rowsCount; idx++) {
+    const ryPos = kBodyY + idx * K.rowH;
+    if (idx > 0) doc.line(q2x, ryPos, q2x + K.w, ryPos);
     const d = ROLLER_DEFECTS[idx];
     if (!d) continue;
-    gostText(doc, String(d.defectNum), kksX + 9, ryPos + kksRowH / 2, 3.2);
-    wrapTextLines(d.defectDesc, 32)
-      .slice(0, 3)
+
+    gostText(doc, String(d.defectNum), q2x + 9, ryPos + K.rowH / 2, 3.1);
+    wrapTextLines(d.defectDesc, 26)
+      .slice(0, 4)
       .forEach((ln, li, arr) => {
-        const yOff = arr.length === 1 ? 6.5 : arr.length === 2 ? 4.4 + li * 4.2 : 2.9 + li * 3.6;
-        gostText(doc, ln, kksX + 20, ryPos + yOff, 2.7, { align: 'left', maxWidth: 101 });
+        const yOff =
+          arr.length === 1
+            ? 7
+            : arr.length === 2
+              ? 4.8 + li * 4.4
+              : arr.length === 3
+                ? 3.2 + li * 3.8
+                : 2.3 + li * 3.1;
+        gostText(doc, ln, q2x + 20, ryPos + yOff, arr.length >= 4 ? 2.25 : 2.5, {
+          align: 'left',
+          maxWidth: 64,
+        });
       });
-    wrapTextLines(d.controlMethod, 30)
+    wrapTextLines(d.controlMethod, 32)
       .slice(0, 3)
       .forEach((ln, li, arr) => {
-        const yOff = arr.length === 1 ? 6.5 : arr.length === 2 ? 4.4 + li * 4.2 : 2.9 + li * 3.6;
-        gostText(doc, ln, kksX + 125, ryPos + yOff, 2.6, { align: 'left', maxWidth: 91 });
+        const yOff =
+          arr.length === 1 ? 7 : arr.length === 2 ? 4.8 + li * 4.4 : 3.2 + li * 3.8;
+        gostText(doc, ln, q2x + 88, ryPos + yOff, 2.45, { align: 'left', maxWidth: 84 });
       });
-    gostText(doc, d.byDrawing, kksX + 236, ryPos + kksRowH / 2, 2.9, { maxWidth: 34 });
-    gostText(doc, d.newDim, kksX + 272, ryPos + kksRowH / 2, 2.9, { maxWidth: 34 });
-    gostText(doc, d.usedPermissible, kksX + 308, ryPos + kksRowH / 2, 2.8, { maxWidth: 34 });
-    wrapTextLines(d.restorationMethod.replace('^{+0,87}', '+0,87'), 46)
-      .slice(0, 3)
+    gostText(doc, d.byDrawing, q2x + 191, ryPos + K.rowH / 2, 2.7, { maxWidth: 32 });
+    gostText(doc, d.newDim, q2x + 225, ryPos + K.rowH / 2, 2.7, { maxWidth: 32 });
+    gostText(doc, d.usedPermissible, q2x + 259, ryPos + K.rowH / 2, 2.6, { maxWidth: 32 });
+    wrapTextLines(d.restorationMethod, 52)
+      .slice(0, 4)
       .forEach((ln, li, arr) => {
-        const yOff = arr.length === 1 ? 6.5 : arr.length === 2 ? 4.4 + li * 4.2 : 2.9 + li * 3.6;
-        gostText(doc, ln, kksX + 328, ryPos + yOff, 2.6, { align: 'left', maxWidth: 136 });
+        const yOff =
+          arr.length === 1
+            ? 7
+            : arr.length === 2
+              ? 4.8 + li * 4.4
+              : arr.length === 3
+                ? 3.2 + li * 3.8
+                : 2.3 + li * 3.1;
+        gostText(doc, ln, q2x + 278, ryPos + yOff, arr.length >= 4 ? 2.25 : 2.5, {
+          align: 'left',
+          maxWidth: 128,
+        });
       });
   }
 
-  // ================= ЗОНА C: МК ГОСТ 3.1118-82 (x=486..836, y=5..589) =================
-  const mkX = 486;
-  const mkY = 5;
-  const mkW = 350;
-  const mkStampH = 24;
-  const mkHdrH = 21;
-  const mkRowH = 10.5;
-  const mkRowsCount = 50;
+  drawCardFooterBar(doc, q2x, q2y + 278, 'ККС', 'Карта контроля и сортировки');
 
+  // ============================================================
+  // ЧАСТЬ 3 (Q3: x=428..836, y=5..297): МК ЛИСТ 1 (строки 01..20)
+  // ============================================================
+  const ML = T170_MK_LAYOUT;
+  const q3x = split.midX;
+  const q3y = split.frameY;
+
+  // Верхняя полоса Дубл./Взам./Подпись (слева) и таблица Изм. (справа)
   doc.setFillColor(255, 255, 255);
   doc.setLineWidth(S);
-  doc.rect(mkX, mkY, mkW, mkStampH, 'FD');
-  doc.line(mkX + 130, mkY, mkX + 130, mkY + mkStampH);
-  doc.line(mkX + 270, mkY, mkX + 270, mkY + mkStampH);
-  [6, 12, 18].forEach((ryOff) => {
-    doc.setLineWidth(ryOff === 6 ? S : T);
-    doc.line(mkX, mkY + ryOff, mkX + 130, mkY + ryOff);
-  });
+  doc.rect(q3x, q3y, 138, ML.topStripH, 'FD');
   doc.setLineWidth(T);
-  doc.line(mkX + 20, mkY, mkX + 20, mkY + mkStampH);
-  doc.line(mkX + 38, mkY, mkX + 38, mkY + 6);
-  doc.line(mkX + 74, mkY, mkX + 74, mkY + mkStampH);
-  doc.line(mkX + 104, mkY, mkX + 104, mkY + mkStampH);
-
-  gostText(doc, 'Изм.', mkX + 10, mkY + 3, 2.6);
-  gostText(doc, 'Лист', mkX + 29, mkY + 3, 2.6);
-  gostText(doc, '№ докум.', mkX + 56, mkY + 3, 2.6);
-  gostText(doc, 'Подп.', mkX + 89, mkY + 3, 2.6);
-  gostText(doc, 'Дата', mkX + 117, mkY + 3, 2.6);
-  gostText(doc, 'Разраб.', mkX + 1.5, mkY + 9, 2.7, { align: 'left', maxWidth: 18 });
-  gostText(doc, T170_PROJECT.studentShort, mkX + 22, mkY + 9, 2.9, { align: 'left', maxWidth: 50 });
-  gostText(doc, 'Пров.', mkX + 1.5, mkY + 15, 2.7, { align: 'left', maxWidth: 18 });
-  gostText(doc, T170_PROJECT.reviewerShort, mkX + 22, mkY + 15, 2.9, { align: 'left', maxWidth: 50 });
-  gostText(doc, 'Н. Контр.', mkX + 1.5, mkY + 21, 2.7, { align: 'left', maxWidth: 18 });
+  doc.line(q3x, q3y + 6, q3x + 138, q3y + 6);
+  doc.line(q3x, q3y + 12, q3x + 138, q3y + 12);
+  [36, 68, 103].forEach((cx) => doc.line(q3x + cx, q3y, q3x + cx, q3y + ML.topStripH));
+  gostText(doc, 'Дубл.', q3x + 18, q3y + 3, 2.7);
+  gostText(doc, 'Взам.', q3x + 18, q3y + 9, 2.7);
+  gostText(doc, 'Подпись', q3x + 18, q3y + 15, 2.7);
 
   doc.setLineWidth(S);
-  doc.line(mkX + 130, mkY + 12, mkX + 270, mkY + 12);
-  gostText(doc, designation, mkX + 200, mkY + 6, 4.4, { maxWidth: 132 });
+  doc.rect(q3x + 290, q3y, 118, ML.topStripH, 'FD');
   doc.setLineWidth(T);
-  doc.line(mkX + 176, mkY + 12, mkX + 176, mkY + mkStampH);
-  doc.line(mkX + 222, mkY + 12, mkX + 222, mkY + mkStampH);
-  doc.line(mkX + 130, mkY + 17, mkX + 270, mkY + 17);
-  gostText(doc, 'Дубл.', mkX + 153, mkY + 14.5, 2.5);
-  gostText(doc, 'Взам.', mkX + 199, mkY + 14.5, 2.5);
-  gostText(doc, 'Подп. и дата', mkX + 246, mkY + 14.5, 2.5);
+  doc.line(q3x + 290, q3y + 6, q3x + 408, q3y + 6);
+  doc.line(q3x + 290, q3y + 12, q3x + 408, q3y + 12);
+  [306, 324, 352, 380].forEach((cx) => doc.line(q3x + cx, q3y, q3x + cx, q3y + ML.topStripH));
+  gostText(doc, 'Изм', q3x + 298, q3y + 15, 2.5);
+  gostText(doc, 'Лист', q3x + 315, q3y + 15, 2.5);
+  gostText(doc, 'Докум', q3x + 338, q3y + 15, 2.5);
+  gostText(doc, 'Подп', q3x + 366, q3y + 15, 2.5);
+  gostText(doc, 'Дата', q3x + 394, q3y + 15, 2.5);
 
-  doc.setLineWidth(S);
-  doc.line(mkX + 270, mkY + 12, mkX + 350, mkY + 12);
-  doc.setLineWidth(T);
-  doc.line(mkX + 270, mkY + 6, mkX + 350, mkY + 6);
-  doc.line(mkX + 294, mkY, mkX + 294, mkY + 12);
-  doc.line(mkX + 322, mkY, mkX + 322, mkY + 12);
-  gostText(doc, 'Лит.', mkX + 282, mkY + 3, 2.6);
-  gostText(doc, 'Лист', mkX + 308, mkY + 3, 2.6);
-  gostText(doc, 'Листов', mkX + 336, mkY + 3, 2.6);
-  gostText(doc, '2', mkX + 308, mkY + 9, 3.2);
-  gostText(doc, '2', mkX + 336, mkY + 9, 3.2);
-  gostText(doc, `${T170_PROJECT.institution} гр. ${T170_PROJECT.group}`, mkX + 310, mkY + 18, 4.2, {
-    maxWidth: 76,
-  });
-
-  // Шапка таблицы МК
-  const mkHdrY = mkY + mkStampH;
-  const mkXMarker = 8;
-  const mkXShop = 15;
-  const mkXSector = 27;
-  const mkXRm = 39;
-  const mkXOp = 51;
-  const mkXNameStart = 65;
-  const mkXNameEnd = 201;
-  const mkNormWidths = [12, 12, 12, 12, 14, 17, 12, 12, 16, 15, 15];
-  const mkNormLabels = ['СМ', 'ПР', 'Р', 'УТ', 'КР', 'КОИД', 'ЕН', 'ОП', 'Кшт', 'Тп.з', 'Тшт'];
-  const mkKmWidths = [28, 26, 28, 32, 35];
-  const mkKmLabels = ['ОПП', 'ЕВ', 'ЕН', 'КИ', 'Нрасх'];
-
-  doc.setLineWidth(S);
-  doc.rect(mkX, mkHdrY, mkW, mkHdrH, 'FD');
-  doc.setLineWidth(T);
-  doc.line(mkX, mkHdrY + 7, mkX + mkW, mkHdrY + 7);
-  doc.line(mkX, mkHdrY + 14, mkX + mkW, mkHdrY + 14);
-  [mkXSector, mkXRm, mkXOp, mkXNameStart, mkXNameEnd, mkXNameEnd + 85].forEach((cx) =>
-    doc.line(mkX + cx, mkHdrY, mkX + cx, mkHdrY + 7),
-  );
-  gostText(doc, 'А', mkX + 4, mkHdrY + 3.5, 2.6);
-  gostText(doc, '№', mkX + 11.5, mkHdrY + 3.5, 2.4);
-  gostText(doc, 'Цех', mkX + 21, mkHdrY + 3.5, 2.4);
-  gostText(doc, 'Уч.', mkX + 33, mkHdrY + 3.5, 2.4);
-  gostText(doc, 'РМ', mkX + 45, mkHdrY + 3.5, 2.4);
-  gostText(doc, 'Опер.', mkX + 58, mkHdrY + 3.5, 2.4);
-  gostText(doc, 'Код, наименование операции', mkX + 133, mkHdrY + 3.5, 2.6);
-  gostText(doc, 'Обозначение документа', mkX + 243.5, mkHdrY + 3.5, 2.5);
-  gostText(doc, 'Норма', mkX + 318, mkHdrY + 3.5, 2.5);
-
-  gostText(doc, 'Б', mkX + 4, mkHdrY + 10.5, 2.6);
-  doc.line(mkX + mkXNameEnd, mkHdrY + 7, mkX + mkXNameEnd, mkHdrY + 14);
-  gostText(doc, 'Код, наименование оборудования', mkX + 108, mkHdrY + 10.5, 2.6);
-  let acc = mkX + mkXNameEnd;
-  mkNormLabels.forEach((lbl, idx) => {
-    const wCol = mkNormWidths[idx];
-    if (idx > 0) doc.line(acc, mkHdrY + 7, acc, mkHdrY + 14);
-    gostText(doc, lbl, acc + wCol / 2, mkHdrY + 10.5, 2.3, { maxWidth: wCol - 1.2 });
-    acc += wCol;
-  });
-
-  gostText(doc, 'К/М', mkX + 4, mkHdrY + 17.5, 2.3);
-  doc.line(mkX + mkXNameEnd, mkHdrY + 14, mkX + mkXNameEnd, mkHdrY + 21);
-  gostText(doc, 'Наименование детали, сб. единицы или материала', mkX + 108, mkHdrY + 17.5, 2.5, {
-    maxWidth: 180,
-  });
-  acc = mkX + mkXNameEnd;
-  mkKmLabels.forEach((lbl, idx) => {
-    const wCol = mkKmWidths[idx];
-    if (idx > 0) doc.line(acc, mkHdrY + 14, acc, mkHdrY + 21);
-    gostText(doc, lbl, acc + wCol / 2, mkHdrY + 17.5, 2.4, { maxWidth: wCol - 1.5 });
-    acc += wCol;
-  });
-
-  // Тело МК (50 строк)
-  const mkBodyY = mkHdrY + mkHdrH;
-  doc.setLineWidth(S);
-  doc.rect(mkX, mkBodyY, mkW, mkRowsCount * mkRowH, 'FD');
-  doc.setLineWidth(T);
-  doc.line(mkX + mkXMarker, mkHdrY, mkX + mkXMarker, mkBodyY + mkRowsCount * mkRowH);
-  doc.line(mkX + mkXShop, mkHdrY, mkX + mkXShop, mkBodyY + mkRowsCount * mkRowH);
-
-  const OP_SHORT_NAMES: Record<string, string> = {
-    '005': 'Очистная (мойка детали)',
-    '010': 'Дефектовочная (контроль)',
-    '015': 'Токарная предварительная',
-    '020': 'Автоматическая наплавка',
-    '025': 'Токарная чистовая',
-    '030': 'Термическая (закалка ТВЧ)',
-    '035': 'Расточно-шлифовальная',
-    '040': 'Сварочно-сверлильная',
-    '045': 'Контрольная ОТК',
-  };
-
-  interface MkRowData {
-    rowNum: string;
-    marker: 'А' | 'Б' | 'О' | 'Т' | 'М' | '';
-    shop?: string;
-    sector?: string;
-    workplace?: string;
-    opNum?: string;
-    mainText: string;
-    docCode?: string;
-    equipMeta?: string[];
-  }
-  const mkRows: MkRowData[] = [];
-  let rowNo = 1;
-  const fmt = (n: number) => String(n).padStart(2, '0');
-  mkRows.push({
-    rowNum: fmt(rowNo++),
-    marker: 'М',
-    mainText: `${T170_PROJECT.partName} ${T170_PROJECT.partNumber} · ${T170_PROJECT.partMaterial}`,
-    equipMeta: ['1', 'кг', '48,5', '0,82', '48,5'],
-  });
-  ROLLER_ROUTE.forEach((op, idx) => {
-    mkRows.push({
-      rowNum: fmt(rowNo++),
-      marker: 'А',
-      shop: '01',
-      sector: '02',
-      workplace: String(idx + 1).padStart(2, '0'),
-      opNum: op.opNum,
-      mainText: OP_SHORT_NAMES[op.opNum] ?? op.opName,
-      docCode: `${designation} / ${op.opNum}`,
-    });
-    mkRows.push({
-      rowNum: fmt(rowNo++),
-      marker: 'Б',
-      mainText: op.equipment,
-      equipMeta: [
-        '1',
-        '—',
-        '1',
-        '1',
-        '1',
-        '1',
-        'шт',
-        '1',
-        '1',
-        op.tMainMin.toFixed(1).replace('.', ','),
-        op.tPieceCalcMin.toFixed(1).replace('.', ','),
-      ],
-    });
-    mkRows.push({
-      rowNum: fmt(rowNo++),
-      marker: 'О',
-      mainText: op.opName.replace('^{+0,87}', '+0,87'),
-    });
-    mkRows.push({
-      rowNum: fmt(rowNo++),
-      marker: 'Т',
-      mainText: `Оснастка: ${op.tooling}`,
-    });
-    if (rowNo <= mkRowsCount - 3) {
-      mkRows.push({ rowNum: fmt(rowNo++), marker: '', mainText: '' });
-    }
-  });
-  while (mkRows.length < mkRowsCount) {
-    mkRows.push({ rowNum: fmt(rowNo++), marker: '', mainText: '' });
-  }
-
-  mkRows.slice(0, mkRowsCount).forEach((row, idx) => {
-    const ryPos = mkBodyY + idx * mkRowH;
-    const cy = ryPos + mkRowH / 2;
-    doc.setLineWidth(T);
-    if (idx > 0) doc.line(mkX, ryPos, mkX + mkW, ryPos);
-    if (row.marker) gostText(doc, row.marker, mkX + 4, cy, 2.6);
-    gostText(doc, row.rowNum, mkX + 11.5, cy, 2.4);
-
-    if (row.marker === 'А') {
-      [mkXSector, mkXRm, mkXOp, mkXNameStart, mkXNameEnd, mkXNameEnd + 85].forEach((cx) =>
-        doc.line(mkX + cx, ryPos, mkX + cx, ryPos + mkRowH),
-      );
-      gostText(doc, row.shop ?? '', mkX + 21, cy, 2.6);
-      gostText(doc, row.sector ?? '', mkX + 33, cy, 2.6);
-      gostText(doc, row.workplace ?? '', mkX + 45, cy, 2.6);
-      gostText(doc, row.opNum ?? '', mkX + 58, cy, 2.8);
-      gostText(doc, row.mainText, mkX + mkXNameStart + 2, cy, 2.7, { align: 'left', maxWidth: 132 });
-      gostText(doc, row.docCode ?? '', mkX + mkXNameEnd + 42.5, cy, 2.6, { maxWidth: 81 });
-    } else if (row.marker === 'Б') {
-      doc.line(mkX + mkXNameEnd, ryPos, mkX + mkXNameEnd, ryPos + mkRowH);
-      gostText(doc, row.mainText, mkX + mkXShop + 2, cy, 2.7, { align: 'left', maxWidth: 182 });
-      let cAcc = mkX + mkXNameEnd;
-      (row.equipMeta ?? []).forEach((val, cIdx) => {
-        const wCol = mkNormWidths[cIdx];
-        if (cIdx > 0) doc.line(cAcc, ryPos, cAcc, ryPos + mkRowH);
-        gostText(doc, val, cAcc + wCol / 2, cy, 2.4, { maxWidth: wCol - 1.2 });
-        cAcc += wCol;
-      });
-    } else if (row.marker === 'М') {
-      doc.line(mkX + mkXNameEnd, ryPos, mkX + mkXNameEnd, ryPos + mkRowH);
-      gostText(doc, row.mainText, mkX + mkXShop + 2, cy, 2.7, { align: 'left', maxWidth: 182 });
-      let cAcc = mkX + mkXNameEnd;
-      (row.equipMeta ?? []).forEach((val, cIdx) => {
-        const wCol = mkKmWidths[cIdx];
-        if (cIdx > 0) doc.line(cAcc, ryPos, cAcc, ryPos + mkRowH);
-        gostText(doc, val, cAcc + wCol / 2, cy, 2.5, { maxWidth: wCol - 1.5 });
-        cAcc += wCol;
-      });
-    } else if (row.marker === 'О' || row.marker === 'Т') {
-      gostText(doc, row.mainText, mkX + mkXShop + 2, cy, 2.6, { align: 'left', maxWidth: mkW - mkXShop - 4 });
-    }
-  });
-
-  // Нижняя строка названия МК (y=575..589)
-  const mkFootY = mkBodyY + mkRowsCount * mkRowH;
-  doc.setLineWidth(S);
-  doc.rect(mkX, mkFootY, mkW, 14, 'FD');
-  doc.line(mkX + 26, mkFootY, mkX + 26, mkFootY + 14);
-  gostText(doc, 'МК', mkX + 13, mkFootY + 7, 6.0);
-  gostText(
+  drawTechCardTopStamp(doc, q3x, q3y + ML.topStripH, designation);
+  drawMkTableHeader(doc, q3x, q3y + ML.topStripH + ML.stampH);
+  drawMkRowsBody(
     doc,
-    `Маршрутная карта на ремонт детали «Опорный каток ${T170_PROJECT.partNumber}»`,
-    mkX + 188,
-    mkFootY + 7,
-    4.8,
-    { maxWidth: 316 },
+    q3x,
+    q3y + ML.topStripH + ML.stampH + ML.hdrH,
+    278 - (ML.topStripH + ML.stampH + ML.hdrH),
+    mkSheet1Rows,
+  );
+  drawCardFooterBar(
+    doc,
+    q3x,
+    q3y + 278,
+    'МК',
+    `Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`,
   );
 
-  gostText(doc, 'Копировал', mkX + 280, 591.2, 2.9);
-  gostText(doc, 'Формат   А1', mkX + 339, 591.2, 2.9);
+  // ============================================================
+  // ЧАСТЬ 4 (Q4: x=428..836, y=297..589): МК ЛИСТ 2 (строки 21..46)
+  // ============================================================
+  const q4x = split.midX;
+  const q4y = split.midY;
+
+  drawTechCardTopStamp(doc, q4x, q4y, designation);
+  drawMkTableHeader(doc, q4x, q4y + ML.stampH);
+  drawMkRowsBody(
+    doc,
+    q4x,
+    q4y + ML.stampH + ML.hdrH,
+    278 - (ML.stampH + ML.hdrH),
+    mkSheet2Rows,
+  );
+  drawCardFooterBar(
+    doc,
+    q4x,
+    q4y + 278,
+    'МК',
+    `Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`,
+  );
+
+  gostText(doc, 'Копировал', q4x + 330, q4y + 294.2, 2.9);
+  gostText(doc, 'Формат   А1', q4x + 394, q4y + 294.2, 2.9);
 }
 
 export function buildT170A1PdfBuffer(fontPath?: string): Buffer {
@@ -1279,7 +1338,7 @@ export function buildT170A1PdfBuffer(fontPath?: string): Buffer {
   // Лист № 1 А1: План участка (М 1:50)
   renderSheet1Plan(doc);
 
-  // Лист № 2 А1: Ремонтный чертёж Опорный каток (М 1:1) + ККС + МК
+  // Лист № 2 А1: Ремонтный чертёж Опорный каток (М 1:1,25) + ККС + МК (2×2)
   doc.addPage([W, H], 'landscape');
   doc.setFont('GOSTTypeB', 'normal');
   doc.setTextColor(0, 0, 0);

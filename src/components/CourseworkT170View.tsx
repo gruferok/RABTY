@@ -17,7 +17,6 @@ import {
   buildRollerIllustrationSvg,
   buildRollerSketchSvg,
   buildTransmissionNodesSvg,
-  buildWorkshopPlanSvg,
 } from '../works/t170/t170Diagrams';
 import { downloadSimpleGuideDocx, SIMPLE_GUIDE_SECTIONS } from '../works/t170/simpleGuideDocx';
 
@@ -106,8 +105,8 @@ const Form2aStampPreview: React.FC<{ pageLabel: string }> = ({ pageLabel }) => (
         <tr className="italic text-[10px] text-center">
           <td className="border-r border-black h-4">Изм.</td>
           <td className="border-r border-black h-4">Лист</td>
-          <td className="border-r border-black h-4">№ докум.</td>
-          <td className="border-r border-black h-4">Подп.</td>
+          <td className="border-r border-black h-4">№ документа</td>
+          <td className="border-r border-black h-4">Подпись</td>
           <td className="border-r-2 border-black h-4">Дата</td>
         </tr>
       </tbody>
@@ -123,7 +122,6 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
   const [activeChapter, setActiveChapter] = useState<ChapterId>('title');
 
   const transmissionSvg = useMemo(() => buildTransmissionNodesSvg(), []);
-  const workshopSvg = useMemo(() => buildWorkshopPlanSvg(), []);
   const rollerIllustrationSvg = useMemo(() => buildRollerIllustrationSvg(), []);
   const rollerSvg = useMemo(() => buildRollerSketchSvg(), []);
 
@@ -535,14 +533,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА
               </h2>
               <p className="indent-8 text-justify">
-                Суммарная площадь оборудования Fоб = {T170_TOTAL_EQUIPMENT_AREA.toFixed(2)} м². При коэффициенте плотности расстановки Kп = 3,8 расчётная площадь составляет Fрасч = 247,68 м². По сетке колонн 6 × 12 м принят пролёт 24 × 12 м площадью <strong>288 м²</strong>, оборудованный подвесной кран-балкой Q = 2,0 т.
-              </p>
-              <div
-                className="border border-slate-200 p-2 bg-white overflow-hidden"
-                dangerouslySetInnerHTML={{ __html: workshopSvg }}
-              />
-              <p className="text-center text-sm">
-                Рисунок 2 — Планировка участка по ремонту узлов трансмиссии трактора Т-170 (24 × 12 м)
+                Суммарная площадь оборудования Fоб = {T170_TOTAL_EQUIPMENT_AREA.toFixed(2)} м². При коэффициенте плотности расстановки Kп = 3,8 расчётная площадь составляет Fрасч = 247,68 м². По сетке колонн 6 × 12 м принят пролёт 24 × 12 м площадью <strong>288 м²</strong>, оборудованный подвесной кран-балкой Q = 2,0 т. Планировка и расстановка оборудования представлены на листе 1 графической части (формат А1, М 1:50).
               </p>
               <Form2aStampPreview pageLabel="11–12" />
             </section>
@@ -561,7 +552,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 dangerouslySetInnerHTML={{ __html: rollerIllustrationSvg }}
               />
               <p className="text-center text-sm">
-                Рисунок 3 — Общий вид и основные конструктивные элементы опорного катка 50-21-147СП
+                Рисунок 2 — Общий вид и основные конструктивные элементы опорного катка 50-21-147СП
               </p>
 
               <div
@@ -569,7 +560,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 dangerouslySetInnerHTML={{ __html: rollerSvg }}
               />
               <p className="text-center text-sm">
-                Рисунок 4 — Ремонтный чертёж (эскиз) опорного катка 50-21-147СП с указанием дефектов 1…5
+                Рисунок 3 — Ремонтный чертёж (эскиз) опорного катка 50-21-147СП с указанием дефектов 1…5
               </p>
 
               <p className="text-sm mt-4">Таблица 5 — Дефектация и способы восстановления опорного катка</p>
