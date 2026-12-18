@@ -643,13 +643,13 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           <ArrowV x={xL - 17} y1={ry - rFlange} y2={ry + rFlange} />
           <GostText x={xL - 20} y={ry - 20} size={3.4} rotate={-90} slant={SLANT}>Ø246</GostText>
 
-          <line x1={xR - chamferLen} y1={ry - rBore} x2={xR + 10} y2={ry - rBore} stroke="#000000" strokeWidth={T} />
-          <ArrowV x={xR + 7.5} y1={ry - rBore} y2={ry + 6} oneEnd />
-          <GostText x={xR + 4.8} y={ry - 24} size={3.2} rotate={-90} slant={SLANT}>Ø130H7</GostText>
+          <line x1={xR - chamferLen} y1={ry - rBore} x2={xR + 11.5} y2={ry - rBore} stroke="#000000" strokeWidth={T} />
+          <ArrowV x={xR + 9.0} y1={ry - rBore} y2={ry + 6} oneEnd />
+          <GostText x={xR + 6.3} y={ry - 24} size={3.2} rotate={-90} slant={SLANT}>Ø130H7</GostText>
 
-          <line x1={xR - boreDepth} y1={ry - rInner} x2={xR + 19} y2={ry - rInner} stroke="#000000" strokeWidth={T} />
-          <ArrowV x={xR + 16.5} y1={ry - rInner} y2={ry + 6} oneEnd />
-          <GostText x={xR + 13.8} y={ry - 16} size={3.2} rotate={-90} slant={SLANT}>Ø86</GostText>
+          <line x1={xR - boreDepth} y1={ry - rInner} x2={xR + 20.5} y2={ry - rInner} stroke="#000000" strokeWidth={T} />
+          <ArrowV x={xR + 18.0} y1={ry - rInner} y2={ry + 6} oneEnd />
+          <GostText x={xR + 15.3} y={ry - 16} size={3.2} rotate={-90} slant={SLANT}>Ø86</GostText>
 
           {/* 98 +0,87 */}
           <line x1={xGL} y1={ry + rTread} x2={xGL} y2={ry + rFlange + 10.5} stroke="#000000" strokeWidth={T} />
@@ -664,14 +664,22 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           <ArrowH x1={xL} x2={xR} y={ry + rFlange + 16.5} />
           <GostText x={rx} y={ry + rFlange + 13.7} size={3.5} slant={SLANT}>166</GostText>
 
-          {/* Шероховатость */}
-          <RoughnessMark x={rx + 12} y={ry - rTread} label="Ra 3,2" />
-          <RoughnessMark x={xR + 1} y={ry - rBore} label="Ra 1,6" />
+          {/* Шероховатость (свободно разведена от выносных линий дефектов) */}
+          <RoughnessMark x={rx - 22} y={ry - rTread} label="Ra 3,2" />
+          <g>
+            {/* Ra 1,6 внутри свободной полости расточки */}
+            <line x1={xR - 26} y1={ry - rBore + 3.2} x2={xR - 24} y2={ry - rBore} stroke="#000000" strokeWidth={T} />
+            <line x1={xR - 24} y1={ry - rBore} x2={xR - 20.4} y2={ry - rBore + 6.2} stroke="#000000" strokeWidth={T} />
+            <line x1={xR - 20.4} y1={ry - rBore + 6.2} x2={xR - 11.0} y2={ry - rBore + 6.2} stroke="#000000" strokeWidth={T} />
+            <GostText x={xR - 15.7} y={ry - rBore + 8.6} size={2.6} maxWidth={10.5} slant={SLANT}>
+              Ra 1,6
+            </GostText>
+          </g>
 
-          {/* Выноски дефектов */}
-          <circle cx={rx + 28} cy={ry - rTread} r={0.65} fill="#000000" />
-          <polyline points={`${rx + 28},${ry - rTread} ${rx + 32},13 ${rx + 54},13`} fill="none" stroke="#000000" strokeWidth={T} />
-          <GostText x={rx + 43} y={10.2} size={3.2} slant={SLANT}>Деф. 1</GostText>
+          {/* Выноски дефектов (чистые непересекающиеся маршруты) */}
+          <circle cx={rx + 22} cy={ry - rTread} r={0.65} fill="#000000" />
+          <polyline points={`${rx + 22},${ry - rTread} ${rx + 26},13 ${rx + 50},13`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={rx + 38} y={10.2} size={3.2} slant={SLANT}>Деф. 1</GostText>
 
           <circle cx={xGL} cy={ry + rTread - 14} r={0.65} fill="#000000" />
           <polyline points={`${xGL},${ry + rTread - 14} ${xGL + 14},${ry + rTread - 26} ${xGL + 38},${ry + rTread - 26}`} fill="none" stroke="#000000" strokeWidth={T} />
@@ -682,9 +690,9 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           <GostText x={xL + 41} y={ry - 14.8} size={3.1} slant={SLANT}>Деф. 3</GostText>
 
           <circle cx={xR - 4} cy={ry - (rBore + rCone) / 2} r={0.65} fill="#000000" />
-          <polyline points={`${xR - 4},${ry - (rBore + rCone) / 2} ${xR + 10},17 ${xR + 34},17`} fill="none" stroke="#000000" strokeWidth={T} />
-          <GostText x={xR + 22} y={14.2} size={3.1} slant={SLANT}>Деф. 5</GostText>
-          <GostText x={xR + 22} y={19.8} size={2.7} slant={SLANT}>Ø146×15°</GostText>
+          <polyline points={`${xR - 4},${ry - (rBore + rCone) / 2} ${xR + 10},19.5 ${xR + 36},19.5`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={xR + 23} y={12.8} size={3.1} slant={SLANT}>Деф. 5</GostText>
+          <GostText x={xR + 23} y={16.9} size={2.7} slant={SLANT}>Ø146×15°</GostText>
         </g>
 
         {/* Вид сбоку в Q1 (sideCx=320, sideCy=126) */}
@@ -800,15 +808,15 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           <GostText x={128.5} y={K.stampH + 8.5} size={2.8} maxWidth={83} slant={SLANT}>Способ обнаружения</GostText>
           <GostText x={128.5} y={K.stampH + 13.5} size={2.7} maxWidth={83} slant={SLANT}>дефектов, инструмент</GostText>
 
-          <GostText x={223} y={K.stampH + 3} size={2.8} maxWidth={98} slant={SLANT}>Размеры, мм</GostText>
-          <GostText x={223} y={K.stampH + 9} size={2.6} maxWidth={98} slant={SLANT}>допустимые без ремонта</GostText>
-          <GostText x={189} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>по чертежу</GostText>
-          <GostText x={223} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>новый</GostText>
-          <GostText x={257} y={K.stampH + 15.2} size={2.3} maxWidth={32} slant={SLANT}>бывшие в</GostText>
-          <GostText x={257} y={K.stampH + 19.0} size={2.2} maxWidth={32} slant={SLANT}>эксплуатации</GostText>
+          <GostText x={223} y={K.stampH + 3} size={2.7} maxWidth={98} slant={SLANT}>Размеры, мм</GostText>
+          <GostText x={223} y={K.stampH + 9} size={2.35} maxWidth={98} slant={SLANT}>допустимые без ремонта</GostText>
+          <GostText x={189} y={K.stampH + 17} size={2.45} maxWidth={32} slant={SLANT}>по чертежу</GostText>
+          <GostText x={223} y={K.stampH + 17} size={2.45} maxWidth={32} slant={SLANT}>новый</GostText>
+          <GostText x={257} y={K.stampH + 14.9} size={2.15} maxWidth={32} slant={SLANT}>бывшие в</GostText>
+          <GostText x={257} y={K.stampH + 18.8} size={2.05} maxWidth={32} slant={SLANT}>эксплуатации</GostText>
 
-          <GostText x={338.5} y={K.stampH + 8.5} size={2.9} maxWidth={124} slant={SLANT}>Заключение и способ</GostText>
-          <GostText x={338.5} y={K.stampH + 13.5} size={2.9} maxWidth={124} slant={SLANT}>устранения дефектов</GostText>
+          <GostText x={338.5} y={K.stampH + 8.5} size={2.8} maxWidth={124} slant={SLANT}>Заключение и способ</GostText>
+          <GostText x={338.5} y={K.stampH + 13.5} size={2.8} maxWidth={124} slant={SLANT}>устранения дефектов</GostText>
 
           {/* Тело ККС: 17 строк -> 233 мм (y=40..273) */}
           <rect

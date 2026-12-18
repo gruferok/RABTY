@@ -421,7 +421,7 @@ export const GostSheetFrame: React.FC<GostSheetFrameProps> = ({
 
   return (
     <g transform={`translate(${offsetX}, ${offsetY})`}>
-      {/* Outer GOST format border (отключается для листов КОМПАС-3D без дополнительной рамки) */}
+      {/* Outer GOST format border (тонкая сплошная линия по ГОСТ 2.301 по точному контуру формата; белое поле 5 мм снаружи задаётся SHEET_PAPER_BLEED) */}
       {showOuterFormatBorder && (
         <rect
           x={0}
@@ -501,7 +501,7 @@ export const GostSheetFrame: React.FC<GostSheetFrameProps> = ({
           <GostText
             x={4.4}
             y={dim.height - 8}
-            size={3.2}
+            size={2.8}
             anchor="start"
             rotate={-90}
           >
@@ -509,8 +509,8 @@ export const GostSheetFrame: React.FC<GostSheetFrameProps> = ({
           </GostText>
           <GostText
             x={frameX}
-            y={dim.height - 2.4}
-            size={3.2}
+            y={dim.height - 2.6}
+            size={2.8}
             anchor="start"
           >
             {KOMPAS_WATERMARK.nonCommercial}

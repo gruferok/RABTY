@@ -187,6 +187,14 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
             Лист 2 А1 · Каток, ККС и МК
           </button>
           <a
+            href="/docs/KR_23.02.04.1370-26_T170_Anikeev_2026.pdf"
+            download="KR_23.02.04.1370-26_T170_Anikeev_2026.pdf"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Скачать ПЗ PDF (А4)
+          </a>
+          <a
             href="/docs/KR_23.02.04.1370-26_T170_A1.pdf"
             download="KR_23.02.04.1370-26_T170_A1.pdf"
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
@@ -225,15 +233,25 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                   <span>{T170_PROJECT.year} г.</span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onDownloadDocx}
-                disabled={exporting}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                {exporting ? 'Формирование DOCX...' : 'Скачать DOCX (ГОСТ)'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href="/docs/KR_23.02.04.1370-26_T170_Anikeev_2026.pdf"
+                  download="KR_23.02.04.1370-26_T170_Anikeev_2026.pdf"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  Скачать ПЗ PDF (А4)
+                </a>
+                <button
+                  type="button"
+                  onClick={onDownloadDocx}
+                  disabled={exporting}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-900 bg-slate-100 rounded-lg hover:bg-slate-200 disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  {exporting ? 'Формирование DOCX...' : 'Скачать DOCX (ГОСТ)'}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">

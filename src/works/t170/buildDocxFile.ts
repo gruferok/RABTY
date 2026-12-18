@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import { Packer } from 'docx';
 import { buildT170A1PdfBuffer } from './buildA1Pdf';
+import { buildT170ReportPdfBuffer } from './buildT170ReportPdf';
 import { buildT170Document } from './generateT170Docx';
 import {
   buildRollerIllustrationSvg,
@@ -29,15 +30,22 @@ async function main() {
   const outDir = path.resolve(process.cwd(), 'public', 'docs');
   fs.mkdirSync(outDir, { recursive: true });
 
-  const mainDoc = buildT170Document({
+  const diagramImages = {
     transmissionNodesPng: renderSvgToPng(buildTransmissionNodesSvg(), 1720),
     rollerIllustrationPng: renderSvgToPng(buildRollerIllustrationSvg(), 1640),
-    rollerSketchPng: renderSvgToPng(buildRollerSketchSvg(), 1680),
-  });
+    rollerSketchPng: renderSvgToPng(buildRollerSketchSvg(), 1720),
+  };
+
+  const mainDoc = buildT170Document(diagramImages);
   const mainBuffer = await Packer.toBuffer(mainDoc);
   const mainPath = path.join(outDir, 'KR_23.02.04.1370-26_T170_Anikeev_2026.docx');
   fs.writeFileSync(mainPath, mainBuffer);
   console.log(`Generated GOST DOCX: ${mainPath} (${mainBuffer.byteLength} bytes)`);
+
+  const reportPdfBuffer = buildT170ReportPdfBuffer(diagramImages);
+  const reportPdfPath = path.join(outDir, 'KR_23.02.04.1370-26_T170_Anikeev_2026.pdf');
+  fs.writeFileSync(reportPdfPath, reportPdfBuffer);
+  console.log(`Generated GOST A4 PDF: ${reportPdfPath} (${reportPdfBuffer.byteLength} bytes)`);
 
   const guideDoc = buildSimpleGuideDocx();
   const guideBuffer = await Packer.toBuffer(guideDoc);

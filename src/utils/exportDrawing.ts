@@ -41,12 +41,12 @@ export async function downloadSvgSheet(
 ): Promise<void> {
   const fontBase64 = await getGostFontBase64();
   const dim = GOST_DIMENSIONS[format];
-  const clone = svgElement.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  clone.setAttribute('width', `${dim.width}mm`);
-  clone.setAttribute('height', `${dim.height}mm`);
   const viewW = dim.width + SHEET_PAPER_BLEED * 2;
   const viewH = dim.height + SHEET_PAPER_BLEED * 2;
+  const clone = svgElement.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', `${viewW}mm`);
+  clone.setAttribute('height', `${viewH}mm`);
   clone.setAttribute('viewBox', `0 0 ${viewW} ${viewH}`);
 
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -68,11 +68,13 @@ export async function downloadPdfSheet(
 ): Promise<void> {
   const fontBase64 = await getGostFontBase64();
   const { width, height } = GOST_DIMENSIONS[format];
+  const pdfW = width + SHEET_PAPER_BLEED * 2;
+  const pdfH = height + SHEET_PAPER_BLEED * 2;
 
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
-    format: [width, height],
+    format: [pdfW, pdfH],
     compress: true,
   });
 
@@ -80,12 +82,33 @@ export async function downloadPdfSheet(
   doc.addFont('gost_B_italic.ttf', 'GOSTTypeB', 'normal');
   doc.setFont('GOSTTypeB', 'normal');
 
-  await svg2pdf(svgElement, doc, {
-    x: 0,
-    y: 0,
-    width,
-    height,
-  });
+  // Сохраняем белое поле SHEET_PAPER_BLEED (5 мм) со всех 4 сторон, чтобы тонкая внешняя рамка ГОСТ была чётко видна при просмотре и печати
+  const clone = svgElement.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('viewBox', `0 0 ${pdfW} ${pdfH}`);
+  clone.setAttribute('width', `${pdfW}mm`);
+  clone.setAttribute('height', `${pdfH}mm`);
+
+  const sandbox = document.createElement('div');
+  sandbox.style.position = 'fixed';
+  sandbox.style.left = '-99999px';
+  sandbox.style.top = '0';
+  sandbox.style.width = `${pdfW}mm`;
+  sandbox.style.height = `${pdfH}mm`;
+  sandbox.style.pointerEvents = 'none';
+  sandbox.style.opacity = '0';
+  sandbox.appendChild(clone);
+  document.body.appendChild(sandbox);
+
+  try {
+    await svg2pdf(clone, doc, {
+      x: 0,
+      y: 0,
+      width: pdfW,
+      height: pdfH,
+    });
+  } finally {
+    document.body.removeChild(sandbox);
+  }
 
   const pdfBlob = doc.output('blob');
   triggerDownload(pdfBlob, filename);

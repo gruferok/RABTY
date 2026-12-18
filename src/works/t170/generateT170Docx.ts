@@ -3,19 +3,16 @@ import {
   BorderStyle,
   Document,
   Footer,
-  Header,
   HeadingLevel,
   HeightRule,
   ImageRun,
   LineRuleType,
-  OverlapType,
   Packer,
   PageBorderDisplay,
   PageBorderOffsetFrom,
   PageNumber,
   Paragraph,
   Table,
-  TableAnchorType,
   TableCell,
   TableLayoutType,
   TableRow,
@@ -23,6 +20,7 @@ import {
   UnderlineType,
   VerticalAlign,
   WidthType,
+  XmlComponent,
 } from 'docx';
 import {
   ROLLER_DEFECTS,
@@ -55,7 +53,7 @@ const MARGIN_BOTTOM = 850; // 15 мм (1,5 см)
 const FRAMED_LEFT = MARGIN_LEFT;
 const FRAMED_RIGHT = MARGIN_RIGHT;
 const FRAMED_TOP = MARGIN_TOP;
-const FRAMED_BOTTOM = MARGIN_BOTTOM;
+const FRAMED_BOTTOM = 1360; // 24 мм (4 мм зазор над верхней кромкой Формы 2а на 20 мм)
 const FRAMED_FOOTER = 284; // 5 мм от нижнего края листа до низа Формы 2а
 const CONTENT_W = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT; // 9922 twips (175 мм)
 
@@ -888,79 +886,12 @@ export function buildGostOuterFrameSvg(): string {
 }
 
 /**
- * Верхний колонтитул Секции 3: нативная векторная рамка Word (плавающая таблица без нижней границы).
- * В отличие от растрового PNG, совпадает с Формой 2а с точностью до 1 twip, имеет идентичную толщину
- * линии (sz=14) и автоматически инвертируется в белый цвет в тёмной теме Word.
- * Нижняя граница отключена — рамку снизу бесшовно замыкает верхняя граница таблицы Формы 2а.
- */
-function buildGostFrameHeader(): Header {
-  const frameTable = new Table({
-    width: { size: 10489, type: WidthType.DXA },
-    columnWidths: [10489],
-    layout: TableLayoutType.FIXED,
-    margins: { top: 0, bottom: 0, left: 0, right: 0 },
-    float: {
-      horizontalAnchor: TableAnchorType.PAGE,
-      verticalAnchor: TableAnchorType.PAGE,
-      absoluteHorizontalPosition: 851, // 1134 - 283 = 851 twips (15,01 мм, точно как Форма 2а)
-      absoluteVerticalPosition: 397, // 7,00 мм от верхнего края листа
-      overlap: OverlapType.OVERLAP,
-      topFromText: 0,
-      bottomFromText: 0,
-      leftFromText: 0,
-      rightFromText: 0,
-    },
-    borders: {
-      top: STAMP_BORDER,
-      left: STAMP_BORDER,
-      right: STAMP_BORDER,
-      bottom: NO_BORDER,
-      insideHorizontal: NO_BORDER,
-      insideVertical: NO_BORDER,
-    },
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        height: { value: 15307, rule: HeightRule.EXACT }, // 270,00 мм -> до y = 277,00 мм (сливается с боковыми линиями Формы 2а без перехлёста)
-        children: [
-          new TableCell({
-            width: { size: 10489, type: WidthType.DXA },
-            borders: {
-              top: STAMP_BORDER,
-              left: STAMP_BORDER,
-              right: STAMP_BORDER,
-              bottom: NO_BORDER,
-            },
-            margins: { top: 0, bottom: 0, left: 0, right: 0 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: '', size: 2 })],
-                spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  return new Header({
-    children: [
-      frameTable,
-      new Paragraph({
-        children: [new TextRun({ text: '', size: 2 })],
-        spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
-      }),
-    ],
-  });
-}
-
-/**
  * Нижний колонтитул Секции 3: основная надпись по ГОСТ 2.104-2006 Форма 2а (185 × 15 мм)
- * Ширина 10489 twips, сдвиг -283 twips от FRAMED_LEFT (1134) -> начинается строго на 15,01 мм и заканчивается на 200,03 мм (совпадает с рамкой!).
+ * Ширина 10518 twips, сдвиг -298 twips от FRAMED_LEFT (1134) -> 836..11354 twips,
+ * внешние вертикальные границы совпадают по центру с pageBorderLeft/Right до 0,01 мм.
  */
 function buildForm2aFooter(): Footer {
-  const colWidths = [410, 560, 1480, 960, 590, 5809, 680]; // сумма = 10489 twips (185 мм)
+  const colWidths = [410, 560, 1480, 960, 590, 5838, 680]; // сумма = 10518 twips
   const rowHeight = { value: 284, rule: HeightRule.EXACT }; // 5 мм * 3 = 15 мм
   const pad0 = { top: 10, bottom: 10, left: 16, right: 16 };
 
@@ -995,9 +926,9 @@ function buildForm2aFooter(): Footer {
     });
 
   const stampTable = new Table({
-    width: { size: 10489, type: WidthType.DXA },
+    width: { size: 10518, type: WidthType.DXA },
     columnWidths: colWidths,
-    indent: { size: -283, type: WidthType.DXA }, // 1134 - 283 = 851 twips (15,01 мм)
+    indent: { size: -298, type: WidthType.DXA }, // 1134 - 298 = 836 twips (центр линии pageBorderLeft)
     layout: TableLayoutType.FIXED,
     margins: pad0,
     borders: {
@@ -1104,8 +1035,14 @@ function buildForm2aFooter(): Footer {
     ],
   });
 
+  // Обязательный завершающий абзац по ECMA-376, схлопнутый до 1 пт, чтобы Word не добавлял пустую строку под Формой 2а
+  const collapsedTail = new Paragraph({
+    children: [new TextRun({ text: '', size: 2 })],
+    spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
+  });
+
   return new Footer({
-    children: [stampTable],
+    children: [stampTable, collapsedTail],
   });
 }
 
@@ -1498,7 +1435,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       diagrams?.rollerSketchPng,
       rollerSvg,
       560,
-      320,
+      332,
       'Ремонтный эскиз опорного катка гусеничного движителя',
       true,
     ),
@@ -1781,7 +1718,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
     color: '000000',
   };
 
-  return new Document({
+  const doc = new Document({
     creator: T170_PROJECT.studentShort,
     title: T170_PROJECT.topic,
     description: `Курсовая работа ${T170_PROJECT.designation}: ${T170_PROJECT.topic}`,
@@ -1869,13 +1806,40 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
               header: 0,
               footer: FRAMED_FOOTER,
             },
+            borders: {
+              pageBorders: {
+                display: PageBorderDisplay.ALL_PAGES,
+                offsetFrom: PageBorderOffsetFrom.TEXT,
+              },
+              pageBorderTop: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 28, // 15 мм - 9,88 мм = 5,12 мм от верха листа (ГОСТ 2.104)
+                color: '000000',
+              },
+              pageBorderLeft: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 14, // 20 мм - 4,94 мм = 15,06 мм (совпадает с Формой 2а до 0 twip)
+                color: '000000',
+              },
+              pageBorderRight: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 14, // 15 мм - 4,94 мм = 10,05 мм справа (x=199,95 мм, совпадает с Формой 2а до 0 twip)
+                color: '000000',
+              },
+              pageBorderBottom: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 7, // 24 мм - 2,47 мм = 21,53 мм -> сливается с верхней границей Формы 2а
+                color: '000000',
+              },
+            },
             pageNumbers: {
               start: 3,
             },
           },
-        },
-        headers: {
-          default: buildGostFrameHeader(),
         },
         footers: {
           default: buildForm2aFooter(),
@@ -1884,6 +1848,24 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
       },
     ],
   });
+
+  // Запрещаем MS Word / WPS обводить колонтитулы рамкой страницы — рамка строго заканчивается на верхней границе Формы 2а
+  const settingsRoot = (doc as unknown as { settings?: { root?: unknown[] } }).settings?.root;
+  if (Array.isArray(settingsRoot)) {
+    class RawSettingsFlag extends XmlComponent {
+      constructor(tag: string) {
+        super(tag);
+      }
+    }
+    settingsRoot.splice(
+      1,
+      0,
+      new RawSettingsFlag('w:bordersDoNotSurroundHeader'),
+      new RawSettingsFlag('w:bordersDoNotSurroundFooter'),
+    );
+  }
+
+  return doc;
 }
 
 async function svgToPngBytes(
@@ -1930,7 +1912,7 @@ export async function downloadT170Docx(): Promise<void> {
     rollerIllustrationPng,
     transmissionNodesPng,
   ] = await Promise.all([
-    svgToPngBytes(buildRollerSketchSvg(), 1680, 960),
+    svgToPngBytes(buildRollerSketchSvg(), 1720, 1020),
     svgToPngBytes(buildRollerIllustrationSvg(), 1640, 680),
     svgToPngBytes(buildTransmissionNodesSvg(), 1720, 720),
   ]);

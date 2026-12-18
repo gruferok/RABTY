@@ -171,7 +171,7 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
       >
         {/* Заголовок листа над планом */}
         <GostText x={planX + planW / 2} y={24} size={6.0} maxWidth={340} slant={SLANT}>
-          План участка по ремонту узлов трансмиссии трактора Т-170 (М 1:50)
+          План участка по ремонту узлов трансмиссии трактора Т-170 (М 1 : 50)
         </GostText>
 
         {/* Сетка координационных осей 1..5 и Б, А (М 1:50 -> 24м = 480мм, 12м = 240мм) */}
@@ -218,15 +218,64 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
         {renderOuterWallH(-0.2, 24.2, -0.2, wallThickM, T170_PLAN_GEOMETRY.topWindows, 'top-wall')}
         {renderOuterWallH(-0.2, 24.2, 11.8, wallThickM, T170_PLAN_GEOMETRY.bottomWindows, 'bot-wall')}
 
-        {/* Левая стена с распашными воротами 2100 */}
+        {/* Левая стена с распашными воротами 2100 (петли, створки 45°, дуги открывания) */}
         {renderWallBar(-0.2, 0.2, wallThickM, 5.7, 'lw-top')}
         {renderWallBar(-0.2, 8.0, wallThickM, 3.8, 'lw-bot')}
-        <line x1={px(-0.2)} y1={py(5.9)} x2={px(-1.1)} y2={py(6.7)} stroke="#000000" strokeWidth={M} />
-        <line x1={px(-0.2)} y1={py(8.0)} x2={px(-1.1)} y2={py(7.2)} stroke="#000000" strokeWidth={M} />
+        <g>
+          <circle cx={px(-0.2)} cy={py(5.9)} r={0.8} fill="#000000" />
+          <circle cx={px(-0.2)} cy={py(8.0)} r={0.8} fill="#000000" />
+          <line
+            x1={px(-0.2)}
+            y1={py(5.9)}
+            x2={px(-0.2 - 1.05 * 0.707)}
+            y2={py(5.9 + 1.05 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <line
+            x1={px(-0.2)}
+            y1={py(8.0)}
+            x2={px(-0.2 - 1.05 * 0.707)}
+            y2={py(8.0 - 1.05 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <path
+            d={`M ${px(-0.2)} ${py(6.95)} A ${pm(1.05)} ${pm(1.05)} 0 0 1 ${px(-0.2 - 1.05 * 0.707)} ${py(5.9 + 1.05 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+          <path
+            d={`M ${px(-0.2)} ${py(6.95)} A ${pm(1.05)} ${pm(1.05)} 0 0 0 ${px(-0.2 - 1.05 * 0.707)} ${py(8.0 - 1.05 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+        </g>
 
-        {/* Правая стена с дверью */}
+        {/* Правая стена с дверью и дугой открывания */}
         {renderWallBar(23.8, 0.2, wallThickM, 6.1, 'rw-top')}
-        <line x1={px(23.8)} y1={py(6.3)} x2={px(22.9)} y2={py(7.1)} stroke="#000000" strokeWidth={M} />
+        <g>
+          <circle cx={px(23.8)} cy={py(6.3)} r={0.7} fill="#000000" />
+          <line
+            x1={px(23.8)}
+            y1={py(6.3)}
+            x2={px(23.8 - 1.2 * 0.707)}
+            y2={py(6.3 + 1.2 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <path
+            d={`M ${px(23.8)} ${py(7.5)} A ${pm(1.2)} ${pm(1.2)} 0 0 1 ${px(23.8 - 1.2 * 0.707)} ${py(6.3 + 1.2 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+        </g>
         {renderWallBar(23.8, 7.5, wallThickM, 4.3, 'rw-bot')}
 
         {/* 10 железобетонных колонн по сетке 6х12 м */}
@@ -245,21 +294,87 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
           )),
         )}
 
-        {/* Внутренние перегородки и двери под 45° */}
+        {/* Внутренние перегородки и двери с петлями и дугами открывания */}
         {renderWallBar(4.2, 0.2, partThickM, 5.4, 'part-wash-v')}
         {renderWallBar(0.2, 5.4, 1.8, partThickM, 'part-wash-h1')}
-        <line x1={px(2.0)} y1={py(5.5)} x2={px(2.85)} y2={py(4.65)} stroke="#000000" strokeWidth={M} />
+        <g>
+          <circle cx={px(2.0)} cy={py(5.4)} r={0.7} fill="#000000" />
+          <line
+            x1={px(2.0)}
+            y1={py(5.4)}
+            x2={px(2.0 + 1.1 * 0.707)}
+            y2={py(5.4 - 1.1 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <path
+            d={`M ${px(3.1)} ${py(5.4)} A ${pm(1.1)} ${pm(1.1)} 0 0 0 ${px(2.0 + 1.1 * 0.707)} ${py(5.4 - 1.1 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+        </g>
         {renderWallBar(3.1, 5.4, 1.3, partThickM, 'part-wash-h2')}
 
         {renderWallBar(18.7, 0.2, partThickM, 5.4, 'part-weld-v')}
         {renderWallBar(18.7, 5.4, 1.9, partThickM, 'part-weld-h1')}
-        <line x1={px(20.6)} y1={py(5.5)} x2={px(21.45)} y2={py(4.65)} stroke="#000000" strokeWidth={M} />
+        <g>
+          <circle cx={px(20.6)} cy={py(5.4)} r={0.7} fill="#000000" />
+          <line
+            x1={px(20.6)}
+            y1={py(5.4)}
+            x2={px(20.6 + 1.1 * 0.707)}
+            y2={py(5.4 - 1.1 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <path
+            d={`M ${px(21.7)} ${py(5.4)} A ${pm(1.1)} ${pm(1.1)} 0 0 0 ${px(20.6 + 1.1 * 0.707)} ${py(5.4 - 1.1 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+        </g>
         {renderWallBar(21.7, 5.4, 2.1, partThickM, 'part-weld-h2')}
 
         {renderWallBar(19.6, 8.2, partThickM, 3.6, 'part-paint-v')}
         {renderWallBar(19.6, 8.2, 1.1, partThickM, 'part-paint-h1')}
-        <line x1={px(20.7)} y1={py(8.2)} x2={px(21.4)} y2={py(7.5)} stroke="#000000" strokeWidth={M} />
-        <line x1={px(22.5)} y1={py(8.2)} x2={px(21.8)} y2={py(7.5)} stroke="#000000" strokeWidth={M} />
+        <g>
+          <circle cx={px(20.7)} cy={py(8.2)} r={0.7} fill="#000000" />
+          <circle cx={px(22.5)} cy={py(8.2)} r={0.7} fill="#000000" />
+          <line
+            x1={px(20.7)}
+            y1={py(8.2)}
+            x2={px(20.7 + 0.9 * 0.707)}
+            y2={py(8.2 - 0.9 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <line
+            x1={px(22.5)}
+            y1={py(8.2)}
+            x2={px(22.5 - 0.9 * 0.707)}
+            y2={py(8.2 - 0.9 * 0.707)}
+            stroke="#000000"
+            strokeWidth={M}
+          />
+          <path
+            d={`M ${px(21.6)} ${py(8.2)} A ${pm(0.9)} ${pm(0.9)} 0 0 0 ${px(20.7 + 0.9 * 0.707)} ${py(8.2 - 0.9 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+          <path
+            d={`M ${px(21.6)} ${py(8.2)} A ${pm(0.9)} ${pm(0.9)} 0 0 1 ${px(22.5 - 0.9 * 0.707)} ${py(8.2 - 0.9 * 0.707)}`}
+            fill="none"
+            stroke="#000000"
+            strokeWidth={H}
+            strokeDasharray="1.8,1.2"
+          />
+        </g>
         {renderWallBar(22.5, 8.2, 1.3, partThickM, 'part-paint-h2')}
 
         {/* Границы зон */}
@@ -277,22 +392,22 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
         {/* Кран-балка Q=2,0 т (поз. 18) */}
         <rect x={px(11.7)} y={py(0.8)} width={pm(0.6)} height={pm(10.55)} fill="none" stroke="#000000" strokeWidth={T} strokeDasharray="4,1.8" />
         <rect x={px(11.82)} y={py(6.65)} width={pm(0.36)} height={pm(0.6)} fill="#ffffff" stroke="#000000" strokeWidth={M} />
-        <GostText x={px(6.4)} y={py(6.95)} size={4.0} maxWidth={180} slant={SLANT}>
+        <GostText x={px(6.0)} y={py(6.95)} size={4.0} maxWidth={180} slant={SLANT}>
           Проезд 2,1 м
         </GostText>
-        <GostText x={px(16.8)} y={py(6.95)} size={4.0} maxWidth={200} slant={SLANT}>
+        <GostText x={px(17.5)} y={py(6.95)} size={4.0} maxWidth={200} slant={SLANT}>
           Кран-балка Q=2,0 т (поз. 18)
         </GostText>
 
-        {/* Названия отделений */}
-        <GostText x={px(2.2)} y={py(0.55)} size={3.4} maxWidth={72} slant={SLANT}>I. Моечная</GostText>
-        <GostText x={px(6.4)} y={py(0.55)} size={3.4} maxWidth={72} slant={SLANT}>II. Разборочная</GostText>
-        <GostText x={px(9.9)} y={py(0.55)} size={3.4} maxWidth={54} slant={SLANT}>III. Дефектация</GostText>
-        <GostText x={px(15.1)} y={py(0.55)} size={3.4} maxWidth={120} slant={SLANT}>IV. Станочный участок</GostText>
-        <GostText x={px(21.3)} y={py(0.55)} size={3.4} maxWidth={90} slant={SLANT}>Наплавка и ТВЧ</GostText>
-        <GostText x={px(2.7)} y={py(8.45)} size={3.4} maxWidth={95} slant={SLANT}>V. Склад фонда</GostText>
-        <GostText x={px(8.2)} y={py(8.45)} size={3.4} maxWidth={105} slant={SLANT}>Слесарно-сборочная</GostText>
-        <GostText x={px(15.5)} y={py(8.45)} size={3.4} maxWidth={125} slant={SLANT}>VI. Испытательная</GostText>
+        {/* Названия отделений (выровнены чисто внутри зон, без пересечения осей) */}
+        <GostText x={px(2.2)} y={py(0.52)} size={3.3} maxWidth={70} slant={SLANT}>I. Моечная</GostText>
+        <GostText x={px(7.2)} y={py(0.52)} size={3.2} maxWidth={44} slant={SLANT}>II. Разборочная</GostText>
+        <GostText x={px(9.9)} y={py(0.52)} size={3.2} maxWidth={54} slant={SLANT}>III. Дефектация</GostText>
+        <GostText x={px(15.5)} y={py(0.52)} size={3.3} maxWidth={112} slant={SLANT}>IV. Станочный участок</GostText>
+        <GostText x={px(21.3)} y={py(0.52)} size={3.3} maxWidth={86} slant={SLANT}>Наплавка и ТВЧ</GostText>
+        <GostText x={px(2.7)} y={py(8.45)} size={3.3} maxWidth={90} slant={SLANT}>V. Склад фонда</GostText>
+        <GostText x={px(8.4)} y={py(8.45)} size={3.3} maxWidth={102} slant={SLANT}>Слесарно-сборочная</GostText>
+        <GostText x={px(16.0)} y={py(8.45)} size={3.3} maxWidth={116} slant={SLANT}>VI. Испытательная</GostText>
         <GostText x={px(21.7)} y={py(8.65)} size={3.2} maxWidth={72} slant={SLANT}>Окрасочная</GostText>
 
         {/* Все 28 единиц оборудования */}
@@ -344,6 +459,7 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
         <line x1={px(0) - 4} y1={py(12) + 28} x2={px(24) + 4} y2={py(12) + 28} stroke="#000000" strokeWidth={T} />
         <DimensionTick x={px(0)} y={py(12) + 28} />
         <DimensionTick x={px(24)} y={py(12) + 28} />
+        <rect x={px(12) - 10} y={py(12) + 21.8} width={20} height={5.2} fill="#ffffff" />
         <GostText x={px(12)} y={py(12) + 24.5} size={4.8} slant={SLANT}>
           24 000
         </GostText>
@@ -527,7 +643,7 @@ export const Sheet3T170A1: React.FC<Sheet3T170A1Props> = ({ svgRef }) => {
           designationSuffix="ПЦ"
           customDesignation={designation}
           titleLines={['Участок ремонта', 'трансмиссии Т-170']}
-          scale="1:50"
+          scale="1 : 50"
           sheetNum="1"
           sheetCount="2"
           formatLabel="А1"

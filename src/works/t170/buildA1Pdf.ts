@@ -6,6 +6,7 @@ import {
   GOST_FONT,
   GOST_STROKES,
   KOMPAS_WATERMARK,
+  SHEET_PAPER_BLEED,
 } from '../../drawings/gostConfig';
 import {
   ROLLER_DEFECTS,
@@ -229,10 +230,9 @@ function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string, drawLeftBoxes
   const frameBottom = marginTop + innerH;
 
   doc.setDrawColor(0, 0, 0);
-  // Тонкая внешняя рамка формата по ГОСТ 2.301-68 по периметру всего листа А1 (841 × 594 мм)
-  const outerInset = GOST_STROKES.outerFrame / 2;
+  // Тонкая внешняя рамка формата по ГОСТ 2.301-68 по точному контуру А1 (841 × 594 мм); снаружи остаётся белое поле 5 мм со всех 4 сторон
   doc.setLineWidth(GOST_STROKES.outerFrame);
-  doc.rect(outerInset, outerInset, W - GOST_STROKES.outerFrame, H - GOST_STROKES.outerFrame, 'S');
+  doc.rect(0, 0, W, H, 'S');
 
   doc.setLineWidth(S);
   doc.rect(marginLeft, marginTop, innerW, innerH, 'S');
@@ -248,8 +248,8 @@ function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string, drawLeftBoxes
   gostText(doc, topLeftDesignation, marginLeft + 35, marginTop + 7, 5.2, { angle: 180, maxWidth: 58 });
 
   // Надписи КОМПАС-3D v23
-  gostText(doc, KOMPAS_WATERMARK.copyright, 4.4, H - 8, 3.2, { align: 'left', angle: 90 });
-  gostText(doc, KOMPAS_WATERMARK.nonCommercial, marginLeft, H - 2.4, 3.2, { align: 'left' });
+  gostText(doc, KOMPAS_WATERMARK.copyright, 4.4, H - 8, 2.8, { align: 'left', angle: 90 });
+  gostText(doc, KOMPAS_WATERMARK.nonCommercial, marginLeft, H - 2.6, 2.8, { align: 'left' });
 }
 
 function drawForm1TitleBlock(
@@ -368,7 +368,7 @@ function renderSheet1Plan(doc: jsPDF) {
 
   gostText(
     doc,
-    'План участка по ремонту узлов трансмиссии трактора Т-170 (М 1:50)',
+    'План участка по ремонту узлов трансмиссии трактора Т-170 (М 1 : 50)',
     planX + planW / 2,
     24,
     5.8,
@@ -424,15 +424,42 @@ function renderSheet1Plan(doc: jsPDF) {
   outerWallH(-0.2, 24.2, -0.2, wallThickM, T170_PLAN_GEOMETRY.topWindows);
   outerWallH(-0.2, 24.2, 11.8, wallThickM, T170_PLAN_GEOMETRY.bottomWindows);
 
+  const drawArcPdf = (cx: number, cy: number, r: number, startRad: number, endRad: number) => {
+    doc.setLineDashPattern([1.8, 1.2], 0);
+    doc.setLineWidth(GOST_STROKES.hairline);
+    const steps = 16;
+    let prevX = cx + r * Math.cos(startRad);
+    let prevY = cy + r * Math.sin(startRad);
+    for (let i = 1; i <= steps; i++) {
+      const a = startRad + ((endRad - startRad) * i) / steps;
+      const nx = cx + r * Math.cos(a);
+      const ny = cy + r * Math.sin(a);
+      doc.line(prevX, prevY, nx, ny);
+      prevX = nx;
+      prevY = ny;
+    }
+    doc.setLineDashPattern([], 0);
+  };
+
+  // Левая стена и распашные ворота 2100 (петли, створки 45°, дуги открывания)
   wallBar(-0.2, 0.2, wallThickM, 5.7);
   wallBar(-0.2, 8.0, wallThickM, 3.8);
+  doc.setFillColor(0, 0, 0);
+  doc.circle(px(-0.2), py(5.9), 0.8, 'F');
+  doc.circle(px(-0.2), py(8.0), 0.8, 'F');
   doc.setLineWidth(M);
-  doc.line(px(-0.2), py(5.9), px(-1.1), py(6.7));
-  doc.line(px(-0.2), py(8.0), px(-1.1), py(7.2));
+  doc.line(px(-0.2), py(5.9), px(-0.2 - 1.05 * 0.707), py(5.9 + 1.05 * 0.707));
+  doc.line(px(-0.2), py(8.0), px(-0.2 - 1.05 * 0.707), py(8.0 - 1.05 * 0.707));
+  drawArcPdf(px(-0.2), py(5.9), pm(1.05), Math.PI / 2, (3 * Math.PI) / 4);
+  drawArcPdf(px(-0.2), py(8.0), pm(1.05), -Math.PI / 2, -(3 * Math.PI) / 4);
 
+  // Правая стена и дверь с дугой открывания
   wallBar(23.8, 0.2, wallThickM, 6.1);
+  doc.setFillColor(0, 0, 0);
+  doc.circle(px(23.8), py(6.3), 0.7, 'F');
   doc.setLineWidth(M);
-  doc.line(px(23.8), py(6.3), px(22.9), py(7.1));
+  doc.line(px(23.8), py(6.3), px(23.8 - 1.2 * 0.707), py(6.3 + 1.2 * 0.707));
+  drawArcPdf(px(23.8), py(6.3), pm(1.2), Math.PI / 2, (3 * Math.PI) / 4);
   wallBar(23.8, 7.5, wallThickM, 4.3);
 
   doc.setFillColor(255, 255, 255);
@@ -443,23 +470,37 @@ function renderSheet1Plan(doc: jsPDF) {
     });
   });
 
+  // Перегородка мойки и дверь с петлёй и дугой
   wallBar(4.2, 0.2, partThickM, 5.4);
   wallBar(0.2, 5.4, 1.8, partThickM);
+  doc.setFillColor(0, 0, 0);
+  doc.circle(px(2.0), py(5.4), 0.7, 'F');
   doc.setLineWidth(M);
-  doc.line(px(2.0), py(5.5), px(2.85), py(4.65));
+  doc.line(px(2.0), py(5.4), px(2.0 + 1.1 * 0.707), py(5.4 - 1.1 * 0.707));
+  drawArcPdf(px(2.0), py(5.4), pm(1.1), 0, -Math.PI / 4);
   wallBar(3.1, 5.4, 1.3, partThickM);
 
+  // Перегородка сварки/ТВЧ и дверь с петлёй и дугой
   wallBar(18.7, 0.2, partThickM, 5.4);
   wallBar(18.7, 5.4, 1.9, partThickM);
+  doc.setFillColor(0, 0, 0);
+  doc.circle(px(20.6), py(5.4), 0.7, 'F');
   doc.setLineWidth(M);
-  doc.line(px(20.6), py(5.5), px(21.45), py(4.65));
+  doc.line(px(20.6), py(5.4), px(20.6 + 1.1 * 0.707), py(5.4 - 1.1 * 0.707));
+  drawArcPdf(px(20.6), py(5.4), pm(1.1), 0, -Math.PI / 4);
   wallBar(21.7, 5.4, 2.1, partThickM);
 
+  // Перегородка окрасочной и двустворчатая дверь
   wallBar(19.6, 8.2, partThickM, 3.6);
   wallBar(19.6, 8.2, 1.1, partThickM);
+  doc.setFillColor(0, 0, 0);
+  doc.circle(px(20.7), py(8.2), 0.7, 'F');
+  doc.circle(px(22.5), py(8.2), 0.7, 'F');
   doc.setLineWidth(M);
-  doc.line(px(20.7), py(8.2), px(21.4), py(7.5));
-  doc.line(px(22.5), py(8.2), px(21.8), py(7.5));
+  doc.line(px(20.7), py(8.2), px(20.7 + 0.9 * 0.707), py(8.2 - 0.9 * 0.707));
+  doc.line(px(22.5), py(8.2), px(22.5 - 0.9 * 0.707), py(8.2 - 0.9 * 0.707));
+  drawArcPdf(px(20.7), py(8.2), pm(0.9), 0, -Math.PI / 4);
+  drawArcPdf(px(22.5), py(8.2), pm(0.9), Math.PI, (5 * Math.PI) / 4);
   wallBar(22.5, 8.2, 1.3, partThickM);
 
   doc.setLineDashPattern([3.5, 1.2, 0.6, 1.2], 0);
@@ -486,17 +527,17 @@ function renderSheet1Plan(doc: jsPDF) {
   doc.setLineWidth(M);
   doc.rect(px(11.82), py(6.65), pm(0.36), pm(0.6), 'FD');
 
-  gostText(doc, 'Проезд 2,1 м', px(6.4), py(6.95), 4.0, { maxWidth: 180 });
-  gostText(doc, 'Кран-балка Q=2,0 т (поз. 18)', px(16.8), py(6.95), 4.0, { maxWidth: 200 });
+  gostText(doc, 'Проезд 2,1 м', px(6.0), py(6.95), 4.0, { maxWidth: 180 });
+  gostText(doc, 'Кран-балка Q=2,0 т (поз. 18)', px(17.5), py(6.95), 4.0, { maxWidth: 200 });
 
-  gostText(doc, 'I. Моечная', px(2.2), py(0.55), 3.4, { maxWidth: 72 });
-  gostText(doc, 'II. Разборочная', px(6.4), py(0.55), 3.4, { maxWidth: 72 });
-  gostText(doc, 'III. Дефектация', px(9.9), py(0.55), 3.4, { maxWidth: 54 });
-  gostText(doc, 'IV. Станочный участок', px(15.1), py(0.55), 3.4, { maxWidth: 120 });
-  gostText(doc, 'Наплавка и ТВЧ', px(21.3), py(0.55), 3.4, { maxWidth: 90 });
-  gostText(doc, 'V. Склад фонда', px(2.7), py(8.45), 3.4, { maxWidth: 95 });
-  gostText(doc, 'Слесарно-сборочная', px(8.2), py(8.45), 3.4, { maxWidth: 105 });
-  gostText(doc, 'VI. Испытательная', px(15.5), py(8.45), 3.4, { maxWidth: 125 });
+  gostText(doc, 'I. Моечная', px(2.2), py(0.52), 3.3, { maxWidth: 70 });
+  gostText(doc, 'II. Разборочная', px(7.2), py(0.52), 3.2, { maxWidth: 44 });
+  gostText(doc, 'III. Дефектация', px(9.9), py(0.52), 3.2, { maxWidth: 54 });
+  gostText(doc, 'IV. Станочный участок', px(15.5), py(0.52), 3.3, { maxWidth: 112 });
+  gostText(doc, 'Наплавка и ТВЧ', px(21.3), py(0.52), 3.3, { maxWidth: 86 });
+  gostText(doc, 'V. Склад фонда', px(2.7), py(8.45), 3.3, { maxWidth: 90 });
+  gostText(doc, 'Слесарно-сборочная', px(8.4), py(8.45), 3.3, { maxWidth: 102 });
+  gostText(doc, 'VI. Испытательная', px(16.0), py(8.45), 3.3, { maxWidth: 116 });
   gostText(doc, 'Окрасочная', px(21.7), py(8.65), 3.2, { maxWidth: 72 });
 
   doc.setFillColor(255, 255, 255);
@@ -521,6 +562,8 @@ function renderSheet1Plan(doc: jsPDF) {
   doc.line(px(0) - 4, py(12) + 28, px(24) + 4, py(12) + 28);
   drawDimTick(doc, px(0), py(12) + 28);
   drawDimTick(doc, px(24), py(12) + 28);
+  doc.setFillColor(255, 255, 255);
+  doc.rect(px(12) - 10, py(12) + 21.8, 20, 5.2, 'F');
   gostText(doc, '24 000', px(12), py(12) + 24.5, 4.8);
 
   doc.line(px(24.2), py(0), px(24) + 16, py(0));
@@ -657,7 +700,7 @@ function renderSheet1Plan(doc: jsPDF) {
   drawForm1TitleBlock(doc, 651, 534, {
     designation,
     titleLines: ['Участок ремонта', 'трансмиссии Т-170'],
-    scale: '1:50',
+    scale: '1 : 50',
     sheetNum: '1',
     sheetCount: '2',
   });
@@ -1044,13 +1087,13 @@ function renderSheet2Roller(doc: jsPDF) {
   drawArrowV(doc, xL - 17, ry - rFlange, ry + rFlange, true, 3.0, 0.65);
   gostText(doc, 'Ø246', xL - 20, ry - 20, 3.4, { angle: 90 });
 
-  doc.line(xR - chamferLen, ry - rBore, xR + 10, ry - rBore);
-  drawArrowV(doc, xR + 7.5, ry - rBore, ry + 6, false, 3.0, 0.65);
-  gostText(doc, 'Ø130H7', xR + 4.8, ry - 24, 3.2, { angle: 90 });
+  doc.line(xR - chamferLen, ry - rBore, xR + 11.5, ry - rBore);
+  drawArrowV(doc, xR + 9.0, ry - rBore, ry + 6, false, 3.0, 0.65);
+  gostText(doc, 'Ø130H7', xR + 6.3, ry - 24, 3.2, { angle: 90 });
 
-  doc.line(xR - boreDepth, ry - rInner, xR + 19, ry - rInner);
-  drawArrowV(doc, xR + 16.5, ry - rInner, ry + 6, false, 3.0, 0.65);
-  gostText(doc, 'Ø86', xR + 13.8, ry - 16, 3.2, { angle: 90 });
+  doc.line(xR - boreDepth, ry - rInner, xR + 20.5, ry - rInner);
+  drawArrowV(doc, xR + 18.0, ry - rInner, ry + 6, false, 3.0, 0.65);
+  gostText(doc, 'Ø86', xR + 15.3, ry - 16, 3.2, { angle: 90 });
 
   // 98 +0,87
   doc.line(xGL, ry + rTread, xGL, ry + rFlange + 10.5);
@@ -1065,7 +1108,7 @@ function renderSheet2Roller(doc: jsPDF) {
   drawArrowH(doc, xL, xR, ry + rFlange + 16.5, 3.0, 0.65);
   gostText(doc, '166', rx, ry + rFlange + 13.7, 3.5);
 
-  // Шероховатость (под масштаб 1:1,25)
+  // Шероховатость (свободно разведена от выносных линий дефектов)
   doc.setLineWidth(T);
   const drawCompactRoughness = (mx: number, my: number, lbl: string) => {
     doc.line(mx - 1.8, my - 3.2, mx, my);
@@ -1073,16 +1116,20 @@ function renderSheet2Roller(doc: jsPDF) {
     doc.line(mx + 3.6, my - 6.2, mx + 13.0, my - 6.2);
     gostText(doc, lbl, mx + 8.4, my - 8.4, 2.7, { maxWidth: 10.5 });
   };
-  drawCompactRoughness(rx + 12, ry - rTread, 'Ra 3,2');
-  drawCompactRoughness(xR + 1, ry - rBore, 'Ra 1,6');
+  drawCompactRoughness(rx - 22, ry - rTread, 'Ra 3,2');
+  // Ra 1,6 внутри свободной полости расточки
+  doc.line(xR - 26, ry - rBore + 3.2, xR - 24, ry - rBore);
+  doc.line(xR - 24, ry - rBore, xR - 20.4, ry - rBore + 6.2);
+  doc.line(xR - 20.4, ry - rBore + 6.2, xR - 11.0, ry - rBore + 6.2);
+  gostText(doc, 'Ra 1,6', xR - 15.7, ry - rBore + 8.6, 2.6, { maxWidth: 10.5 });
 
-  // Выноски Деф. 1, 2, 3, 5
+  // Выноски Деф. 1, 2, 3, 5 (чистые непересекающиеся маршруты)
   doc.setFillColor(0, 0, 0);
   doc.setLineWidth(T);
-  doc.circle(rx + 28, ry - rTread, 0.65, 'F');
-  doc.line(rx + 28, ry - rTread, rx + 32, 13);
-  doc.line(rx + 32, 13, rx + 54, 13);
-  gostText(doc, 'Деф. 1', rx + 43, 10.2, 3.2);
+  doc.circle(rx + 22, ry - rTread, 0.65, 'F');
+  doc.line(rx + 22, ry - rTread, rx + 26, 13);
+  doc.line(rx + 26, 13, rx + 50, 13);
+  gostText(doc, 'Деф. 1', rx + 38, 10.2, 3.2);
 
   doc.circle(xGL, ry + rTread - 14, 0.65, 'F');
   doc.line(xGL, ry + rTread - 14, xGL + 14, ry + rTread - 26);
@@ -1095,10 +1142,10 @@ function renderSheet2Roller(doc: jsPDF) {
   gostText(doc, 'Деф. 3', xL + 41, ry - 14.8, 3.1);
 
   doc.circle(xR - 4, ry - (rBore + rCone) / 2, 0.65, 'F');
-  doc.line(xR - 4, ry - (rBore + rCone) / 2, xR + 10, 17);
-  doc.line(xR + 10, 17, xR + 34, 17);
-  gostText(doc, 'Деф. 5', xR + 22, 14.2, 3.1);
-  gostText(doc, 'Ø146×15°', xR + 22, 19.8, 2.7);
+  doc.line(xR - 4, ry - (rBore + rCone) / 2, xR + 10, 19.5);
+  doc.line(xR + 10, 19.5, xR + 36, 19.5);
+  gostText(doc, 'Деф. 5', xR + 23, 12.8, 3.1);
+  gostText(doc, 'Ø146×15°', xR + 23, 16.9, 2.7);
 
   // Вид сбоку в Q1 (sideCx=320, sideCy=126)
   doc.setLineDashPattern([8, 1.8, 1, 1.8], 0);
@@ -1199,15 +1246,15 @@ function renderSheet2Roller(doc: jsPDF) {
   gostText(doc, 'Способ обнаружения', q2x + 128.5, kHdrY + 8.5, 2.8, { maxWidth: 83 });
   gostText(doc, 'дефектов, инструмент', q2x + 128.5, kHdrY + 13.5, 2.7, { maxWidth: 83 });
 
-  gostText(doc, 'Размеры, мм', q2x + 223, kHdrY + 3, 2.8, { maxWidth: 98 });
-  gostText(doc, 'допустимые без ремонта', q2x + 223, kHdrY + 9, 2.6, { maxWidth: 98 });
-  gostText(doc, 'по чертежу', q2x + 189, kHdrY + 17, 2.5, { maxWidth: 32 });
-  gostText(doc, 'новый', q2x + 223, kHdrY + 17, 2.5, { maxWidth: 32 });
-  gostText(doc, 'бывшие в', q2x + 257, kHdrY + 15.2, 2.3, { maxWidth: 32 });
-  gostText(doc, 'эксплуатации', q2x + 257, kHdrY + 19.0, 2.2, { maxWidth: 32 });
+  gostText(doc, 'Размеры, мм', q2x + 223, kHdrY + 3, 2.7, { maxWidth: 98 });
+  gostText(doc, 'допустимые без ремонта', q2x + 223, kHdrY + 9, 2.35, { maxWidth: 98 });
+  gostText(doc, 'по чертежу', q2x + 189, kHdrY + 17, 2.45, { maxWidth: 32 });
+  gostText(doc, 'новый', q2x + 223, kHdrY + 17, 2.45, { maxWidth: 32 });
+  gostText(doc, 'бывшие в', q2x + 257, kHdrY + 14.9, 2.15, { maxWidth: 32 });
+  gostText(doc, 'эксплуатации', q2x + 257, kHdrY + 18.8, 2.05, { maxWidth: 32 });
 
-  gostText(doc, 'Заключение и способ', q2x + 338.5, kHdrY + 8.5, 2.9, { maxWidth: 124 });
-  gostText(doc, 'устранения дефектов', q2x + 338.5, kHdrY + 13.5, 2.9, { maxWidth: 124 });
+  gostText(doc, 'Заключение и способ', q2x + 338.5, kHdrY + 8.5, 2.8, { maxWidth: 124 });
+  gostText(doc, 'устранения дефектов', q2x + 338.5, kHdrY + 13.5, 2.8, { maxWidth: 124 });
 
   // Тело ККС: 17 строк -> высота 233 мм (y=40..273)
   const kBodyY = kHdrY + K.hdrH;
@@ -1348,10 +1395,20 @@ function renderSheet2Roller(doc: jsPDF) {
 
 export function buildT170A1PdfBuffer(fontPath?: string): Buffer {
   const { width: W, height: H } = GOST_DIMENSIONS.A1;
+  const bleed = SHEET_PAPER_BLEED;
+  const pageW = W + bleed * 2;
+  const pageH = H + bleed * 2;
+  const txPt = (bleed * PT_PER_MM).toFixed(4);
+  const tyPt = (-bleed * PT_PER_MM).toFixed(4);
+  const applyBleedOffset = () => {
+    doc.saveGraphicsState();
+    (doc.internal as unknown as { write: (s: string) => void }).write(`1 0 0 1 ${txPt} ${tyPt} cm`);
+  };
+
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
-    format: [W, H],
+    format: [pageW, pageH],
     compress: true,
   });
 
@@ -1365,16 +1422,20 @@ export function buildT170A1PdfBuffer(fontPath?: string): Buffer {
   doc.setDrawColor(0, 0, 0);
   doc.setFillColor(0, 0, 0);
 
-  // Лист № 1 А1: План участка (М 1:50)
+  // Лист № 1 А1: План участка (М 1:50) с белым полем 5 мм вокруг тонкой внешней рамки
+  applyBleedOffset();
   renderSheet1Plan(doc);
+  doc.restoreGraphicsState();
 
   // Лист № 2 А1: Ремонтный чертёж Опорный каток (М 1:1,25) + ККС + МК (2×2)
-  doc.addPage([W, H], 'landscape');
+  doc.addPage([pageW, pageH], 'landscape');
   doc.setFont('GOSTTypeB', 'normal');
   doc.setTextColor(0, 0, 0);
   doc.setDrawColor(0, 0, 0);
   doc.setFillColor(0, 0, 0);
+  applyBleedOffset();
   renderSheet2Roller(doc);
+  doc.restoreGraphicsState();
 
   return Buffer.from(doc.output('arraybuffer'));
 }
