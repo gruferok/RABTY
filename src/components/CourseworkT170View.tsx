@@ -339,14 +339,14 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
             <p className="text-center font-bold mt-4 mb-2">Данные по проекту</p>
             <div className="divide-y divide-black border-b border-black text-[13px]">
               <div className="py-1">Курсовой проект должен быть выполнен в следующем объеме:</div>
-              <div className="py-1">1&nbsp;&nbsp;Пояснительная записка – 25 – 40 листов машинописного текста</div>
+              <div className="py-1">1&nbsp;&nbsp;Пояснительная записка – 23 листа машинописного текста</div>
               <div className="py-1">2&nbsp;&nbsp;Графическая часть – 2 листа А1</div>
               <div className="py-1">
                 3&nbsp;&nbsp;Годовая производственная программа – {T170_PROJECT.annualProgram} комплектов;
                 удельная трудоёмкость – {T170_PROJECT.unitLabor} чел.-ч; деталь – опорный каток гусеничного
                 движителя ({T170_PROJECT.partNumber}).
               </div>
-              <div className="py-1">Курсовой проект выполняется в следующем объеме:</div>
+              <div className="py-1">Состав пояснительной записки:</div>
               <div className="py-1">
                 1. Пояснительная записка и расчетная часть проекта. Организационная часть. Краткое
                 описание узла и его основных неисправностей. Определение трудоемкости ремонта.
@@ -533,7 +533,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА
               </h2>
               <p className="indent-8 text-justify">
-                Суммарная площадь оборудования Fоб = {T170_TOTAL_EQUIPMENT_AREA.toFixed(2)} м². При коэффициенте плотности расстановки Kп = 3,8 расчётная площадь составляет Fрасч = 247,68 м². По сетке колонн 6 × 12 м принят пролёт 24 × 12 м площадью <strong>288 м²</strong>, оборудованный подвесной кран-балкой Q = 2,0 т. Планировка и расстановка оборудования представлены на листе 1 графической части (формат А1, М 1:50).
+                Суммарная площадь оборудования Fоб = {T170_TOTAL_EQUIPMENT_AREA.toFixed(2).replace('.', ',')} м². При коэффициенте плотности расстановки Kп = 3,8 расчётная площадь составляет Fрасч = 247,68 м². По сетке колонн 6 × 12 м принят пролёт 24 × 12 м площадью <strong>288 м²</strong>, оборудованный подвесной кран-балкой Q = 2,0 т. Планировка и расстановка оборудования представлены на листе 1 графической части (формат А1, М 1:50).
               </p>
               <Form2aStampPreview pageLabel="11–12" />
             </section>
@@ -544,7 +544,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «{T170_PROJECT.partName.toUpperCase()}»
               </h2>
               <p className="indent-8 text-justify">
-                Опорный каток (50-21-147СП, {T170_PROJECT.partMaterial}, масса {T170_PROJECT.partMassKg} кг) восстанавливается автоматической наплавкой поверхности катания Ø210h11 и внутренних торцов реборд проволокой Нп-30ХГСА под флюсом АН-348А на установке УД-209 с последующей чистовой токарной обработкой на станке 16К20 и закалкой ТВЧ до 45…52 HRC.
+                Опорный каток (50-21-147СП, {T170_PROJECT.partMaterial}, масса {String(T170_PROJECT.partMassKg).replace('.', ',')} кг) восстанавливается автоматической наплавкой поверхности катания Ø210h11 и внутренних торцов реборд проволокой Нп-30ХГСА под флюсом АН-348А на установке УД-209 с последующей чистовой токарной обработкой на станке 16К20 и закалкой ТВЧ до 45…52 HRC.
               </p>
 
               <div
@@ -607,8 +607,8 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                         <td className="border border-black p-1.5 text-center font-mono tabular-nums">{op.opNum}</td>
                         <td className="border border-black p-1.5">{op.opName}</td>
                         <td className="border border-black p-1.5">{op.equipment}</td>
-                        <td className="border border-black p-1.5 text-right font-mono tabular-nums">{op.tMainMin.toFixed(1)}</td>
-                        <td className="border border-black p-1.5 text-right font-mono tabular-nums">{op.tPieceCalcMin.toFixed(1)}</td>
+                        <td className="border border-black p-1.5 text-right font-mono tabular-nums">{op.tMainMin.toFixed(1).replace('.', ',')}</td>
+                        <td className="border border-black p-1.5 text-right font-mono tabular-nums">{op.tPieceCalcMin.toFixed(1).replace('.', ',')}</td>
                       </tr>
                     ))}
                   </tbody>

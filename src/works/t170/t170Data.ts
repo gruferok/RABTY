@@ -35,7 +35,7 @@ export const T170_PROJECT: T170ProjectParams = {
   studentDative: 'Аникееву Антону',
   studentShort: 'Аникеев А.',
   reviewerShort: 'Миняев Г.С.',
-  reviewerAssignment: 'Миняев Г С',
+  reviewerAssignment: 'Миняев Г.С.',
   group: 'М-23-2',
   institution: 'НМК',
   ministry: 'МИНИСТЕРСТВО ОБРАЗОВАНИЯ ТУЛЬСКОЙ ОБЛАСТИ',
