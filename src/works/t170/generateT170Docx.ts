@@ -5,23 +5,23 @@ import {
   Footer,
   Header,
   HeadingLevel,
-  HorizontalPositionRelativeFrom,
+  HeightRule,
   ImageRun,
   LineRuleType,
+  OverlapType,
   Packer,
   PageBorderDisplay,
   PageBorderOffsetFrom,
   PageNumber,
   Paragraph,
   Table,
+  TableAnchorType,
   TableCell,
   TableLayoutType,
   TableRow,
   TextRun,
-  TextWrappingType,
   UnderlineType,
   VerticalAlign,
-  VerticalPositionRelativeFrom,
   WidthType,
 } from 'docx';
 import {
@@ -878,64 +878,78 @@ function buildTocPage(): (Paragraph | Table)[] {
 }
 
 /**
- * Верхний колонтитул Секции 3: внешняя рамка по образцу КОМПАС-3D
- * x = 15..200 мм (185 мм), y = 7..277 мм (270 мм) — ровно по краям Формы 2а (indent -283 twips от поля 20 мм).
- * При полях 20×15×15×15 мм даёт аккуратный отступ 5 мм со всех сторон внутри рамки.
+ * Вспомогательный SVG внешней рамки (без нижней линии — её образует верхняя граница Формы 2а).
+ * Координаты x = 15,01..200,03 мм (185,01 мм), y = 7..277 мм.
  */
 export function buildGostOuterFrameSvg(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="794" height="1123">
-  <rect x="15" y="7" width="185" height="270" fill="none" stroke="#000000" stroke-width="0.75" />
+  <path d="M 15.01 277 L 15.01 7 L 200.03 7 L 200.03 277" fill="none" stroke="#000000" stroke-width="0.62" />
 </svg>`;
 }
 
-function buildGostFrameHeader(gostFramePng?: Uint8Array): Header {
-  const frameSvg = buildGostOuterFrameSvg();
-  const frameImage = gostFramePng
-    ? new ImageRun({
-        type: 'png',
-        data: gostFramePng,
-        transformation: { width: 794, height: 1123 },
-        altText: { name: 'gost-frame', title: 'Рамка ГОСТ', description: 'Рамка ГОСТ 2.104-2006' },
-        floating: {
-          behindDocument: true,
-          allowOverlap: true,
-          horizontalPosition: {
-            relative: HorizontalPositionRelativeFrom.PAGE,
-            offset: 0,
-          },
-          verticalPosition: {
-            relative: VerticalPositionRelativeFrom.PAGE,
-            offset: 0,
-          },
-          wrap: { type: TextWrappingType.NONE },
-        },
-      })
-    : new ImageRun({
-        type: 'svg',
-        data: new TextEncoder().encode(frameSvg),
-        fallback: { type: 'png', data: FALLBACK_1PX_PNG },
-        transformation: { width: 794, height: 1123 },
-        altText: { name: 'gost-frame', title: 'Рамка ГОСТ', description: 'Рамка ГОСТ 2.104-2006' },
-        floating: {
-          behindDocument: true,
-          allowOverlap: true,
-          horizontalPosition: {
-            relative: HorizontalPositionRelativeFrom.PAGE,
-            offset: 0,
-          },
-          verticalPosition: {
-            relative: VerticalPositionRelativeFrom.PAGE,
-            offset: 0,
-          },
-          wrap: { type: TextWrappingType.NONE },
-        },
-      });
+/**
+ * Верхний колонтитул Секции 3: нативная векторная рамка Word (плавающая таблица без нижней границы).
+ * В отличие от растрового PNG, совпадает с Формой 2а с точностью до 1 twip, имеет идентичную толщину
+ * линии (sz=14) и автоматически инвертируется в белый цвет в тёмной теме Word.
+ * Нижняя граница отключена — рамку снизу бесшовно замыкает верхняя граница таблицы Формы 2а.
+ */
+function buildGostFrameHeader(): Header {
+  const frameTable = new Table({
+    width: { size: 10489, type: WidthType.DXA },
+    columnWidths: [10489],
+    layout: TableLayoutType.FIXED,
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    float: {
+      horizontalAnchor: TableAnchorType.PAGE,
+      verticalAnchor: TableAnchorType.PAGE,
+      absoluteHorizontalPosition: 851, // 1134 - 283 = 851 twips (15,01 мм, точно как Форма 2а)
+      absoluteVerticalPosition: 397, // 7,00 мм от верхнего края листа
+      overlap: OverlapType.OVERLAP,
+      topFromText: 0,
+      bottomFromText: 0,
+      leftFromText: 0,
+      rightFromText: 0,
+    },
+    borders: {
+      top: STAMP_BORDER,
+      left: STAMP_BORDER,
+      right: STAMP_BORDER,
+      bottom: NO_BORDER,
+      insideHorizontal: NO_BORDER,
+      insideVertical: NO_BORDER,
+    },
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        height: { value: 15307, rule: HeightRule.EXACT }, // 270,00 мм -> до y = 277,00 мм (сливается с боковыми линиями Формы 2а без перехлёста)
+        children: [
+          new TableCell({
+            width: { size: 10489, type: WidthType.DXA },
+            borders: {
+              top: STAMP_BORDER,
+              left: STAMP_BORDER,
+              right: STAMP_BORDER,
+              bottom: NO_BORDER,
+            },
+            margins: { top: 0, bottom: 0, left: 0, right: 0 },
+            children: [
+              new Paragraph({
+                children: [new TextRun({ text: '', size: 2 })],
+                spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
 
   return new Header({
     children: [
+      frameTable,
       new Paragraph({
-        children: [frameImage],
-        spacing: { before: 0, after: 0, line: 240 },
+        children: [new TextRun({ text: '', size: 2 })],
+        spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
       }),
     ],
   });
@@ -943,11 +957,11 @@ function buildGostFrameHeader(gostFramePng?: Uint8Array): Header {
 
 /**
  * Нижний колонтитул Секции 3: основная надпись по ГОСТ 2.104-2006 Форма 2а (185 × 15 мм)
- * Ширина 10489 twips, сдвиг -283 twips от FRAMED_LEFT (1134) -> начинается строго на 15 мм и заканчивается на 200 мм (совпадает с рамкой!).
+ * Ширина 10489 twips, сдвиг -283 twips от FRAMED_LEFT (1134) -> начинается строго на 15,01 мм и заканчивается на 200,03 мм (совпадает с рамкой!).
  */
 function buildForm2aFooter(): Footer {
   const colWidths = [410, 560, 1480, 960, 590, 5809, 680]; // сумма = 10489 twips (185 мм)
-  const rowHeight = { value: 284, rule: 'exact' as const }; // 5 мм * 3 = 15 мм
+  const rowHeight = { value: 284, rule: HeightRule.EXACT }; // 5 мм * 3 = 15 мм
   const pad0 = { top: 10, bottom: 10, left: 16, right: 16 };
 
   const cellBordersFor = (colIdx: number, rowIdx: number) => ({
@@ -982,8 +996,18 @@ function buildForm2aFooter(): Footer {
 
   const stampTable = new Table({
     width: { size: 10489, type: WidthType.DXA },
-    indent: { size: -283, type: WidthType.DXA }, // 1134 - 283 = 851 twips (15,0 мм)
+    columnWidths: colWidths,
+    indent: { size: -283, type: WidthType.DXA }, // 1134 - 283 = 851 twips (15,01 мм)
     layout: TableLayoutType.FIXED,
+    margins: pad0,
+    borders: {
+      top: STAMP_BORDER,
+      bottom: STAMP_BORDER,
+      left: STAMP_BORDER,
+      right: STAMP_BORDER,
+      insideHorizontal: STAMP_INNER_BORDER,
+      insideVertical: STAMP_INNER_BORDER,
+    },
     rows: [
       new TableRow({
         cantSplit: true,
@@ -1089,7 +1113,6 @@ export interface DiagramImagesInput {
   rollerSketchPng?: Uint8Array;
   rollerIllustrationPng?: Uint8Array;
   transmissionNodesPng?: Uint8Array;
-  gostFramePng?: Uint8Array;
 }
 
 const FALLBACK_1PX_PNG = Uint8Array.from([
@@ -1852,7 +1875,7 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
           },
         },
         headers: {
-          default: buildGostFrameHeader(diagrams?.gostFramePng),
+          default: buildGostFrameHeader(),
         },
         footers: {
           default: buildForm2aFooter(),
@@ -1906,18 +1929,15 @@ export async function downloadT170Docx(): Promise<void> {
     rollerSketchPng,
     rollerIllustrationPng,
     transmissionNodesPng,
-    gostFramePng,
   ] = await Promise.all([
     svgToPngBytes(buildRollerSketchSvg(), 1680, 960),
     svgToPngBytes(buildRollerIllustrationSvg(), 1640, 680),
     svgToPngBytes(buildTransmissionNodesSvg(), 1720, 720),
-    svgToPngBytes(buildGostOuterFrameSvg(), 1240, 1754, true),
   ]);
   const doc = buildT170Document({
     rollerSketchPng,
     rollerIllustrationPng,
     transmissionNodesPng,
-    gostFramePng,
   });
   const blob = await Packer.toBlob(doc);
   const url = URL.createObjectURL(blob);

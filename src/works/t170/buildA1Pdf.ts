@@ -662,7 +662,7 @@ function drawTechCardTopStamp(doc: jsPDF, x: number, y: number, designation: str
   const S = GOST_STROKES.thick;
   const T = GOST_STROKES.thin;
   const cols = T170_STAMP_COLS;
-  const totalW = 408;
+  const totalW = T170_SHEET2_SPLIT.quadW;
   const h = 18;
   const xPos: number[] = [];
   let acc = 0;
@@ -728,7 +728,7 @@ function drawMkTableHeader(doc: jsPDF, x: number, y: number) {
   gostText(doc, 'РМ', x + L.xSector + 6, y + 3.5, 2.4);
   gostText(doc, 'Опер.', x + L.xRm + 8, y + 3.5, 2.4);
   gostText(doc, 'Код, наименование операции', x + (L.xOp + L.xNameEnd) / 2, y + 3.5, 2.6, {
-    maxWidth: 140,
+    maxWidth: 138,
   });
   gostText(doc, 'Обозначение документа', x + (L.xNameEnd + L.w) / 2, y + 3.5, 2.6, {
     maxWidth: 184,
@@ -855,13 +855,14 @@ function drawMkRowsBody(
 
 function drawCardFooterBar(doc: jsPDF, x: number, y: number, code: string, title: string) {
   const S = GOST_STROKES.thick;
+  const w = T170_SHEET2_SPLIT.quadW;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(S);
-  doc.rect(x, y, 408, 14, 'FD');
+  doc.rect(x, y, w, 14, 'FD');
   doc.line(x + 38, y, x + 38, y + 14);
   gostText(doc, code, x + 19, y + 7, 5.8);
-  gostText(doc, title, x + 223, y + 7, 4.8, { maxWidth: 356 });
+  gostText(doc, title, x + (38 + w) / 2, y + 7, 4.8, { maxWidth: w - 52 });
 }
 
 function renderSheet2Roller(doc: jsPDF) {
@@ -877,10 +878,15 @@ function renderSheet2Roller(doc: jsPDF) {
 
   drawGostSheetBase(doc, designation);
 
-  // Разделение листа на 4 равные части (2×2): Q1 Деталь, Q2 ККС, Q3 МК (01..20), Q4 МК (21..46)
-  doc.setLineWidth(S);
+  // Разделение листа на 4 самостоятельные части (2×2) с просветом 10 мм и тонкими осевыми линиями разделения (как на образце КОМПАС-3D)
+  doc.setLineWidth(0.22);
   doc.line(split.midX, split.frameY, split.midX, split.frameY + split.frameH);
   doc.line(split.frameX, split.midY, split.frameX + split.frameW, split.midY);
+  doc.setLineWidth(S);
+  doc.rect(split.q1x, split.q1y, split.quadW, split.quadH, 'S');
+  doc.rect(split.q2x, split.q2y, split.quadW, split.quadH, 'S');
+  doc.rect(split.q3x, split.q3y, split.quadW, split.quadH, 'S');
+  doc.rect(split.q4x, split.q4y, split.quadW, split.quadH, 'S');
 
   // ============================================================
   // ЧАСТЬ 1 (Q1: x=20..428, y=5..297): ЧЕРТЁЖ ОПОРНОГО КАТКА (М 1:1,25)
@@ -1049,26 +1055,26 @@ function renderSheet2Roller(doc: jsPDF) {
   // Выноски Деф. 1, 2, 3, 5
   doc.setFillColor(0, 0, 0);
   doc.setLineWidth(T);
-  doc.circle(rx - 18, ry - rTread, 0.65, 'F');
-  doc.line(rx - 18, ry - rTread, rx - 12, 16);
-  doc.line(rx - 12, 16, rx + 12, 16);
-  gostText(doc, 'Деф. 1', rx, 13.2, 3.2);
+  doc.circle(rx + 28, ry - rTread, 0.65, 'F');
+  doc.line(rx + 28, ry - rTread, rx + 32, 13);
+  doc.line(rx + 32, 13, rx + 54, 13);
+  gostText(doc, 'Деф. 1', rx + 43, 10.2, 3.2);
 
   doc.circle(xGL, ry + rTread - 14, 0.65, 'F');
   doc.line(xGL, ry + rTread - 14, xGL + 14, ry + rTread - 26);
   doc.line(xGL + 14, ry + rTread - 26, xGL + 38, ry + rTread - 26);
   gostText(doc, 'Деф. 2', xGL + 26, ry + rTread - 28.8, 3.1);
 
-  doc.circle(xL + 16, ry - rBore, 0.65, 'F');
-  doc.line(xL + 16, ry - rBore, xL + 2, 25);
-  doc.line(xL + 2, 25, xL - 22, 25);
-  gostText(doc, 'Деф. 3', xL - 10, 22.2, 3.1);
+  doc.circle(xL + 18, ry - rBore, 0.65, 'F');
+  doc.line(xL + 18, ry - rBore, xL + 30, ry - 12);
+  doc.line(xL + 30, ry - 12, xL + 52, ry - 12);
+  gostText(doc, 'Деф. 3', xL + 41, ry - 14.8, 3.1);
 
   doc.circle(xR - 4, ry - (rBore + rCone) / 2, 0.65, 'F');
-  doc.line(xR - 4, ry - (rBore + rCone) / 2, xR + 10, 19);
-  doc.line(xR + 10, 19, xR + 34, 19);
-  gostText(doc, 'Деф. 5', xR + 22, 16.2, 3.1);
-  gostText(doc, 'Ø146×15°', xR + 22, 21.8, 2.7);
+  doc.line(xR - 4, ry - (rBore + rCone) / 2, xR + 10, 17);
+  doc.line(xR + 10, 17, xR + 34, 17);
+  gostText(doc, 'Деф. 5', xR + 22, 14.2, 3.1);
+  gostText(doc, 'Ø146×15°', xR + 22, 19.8, 2.7);
 
   // Вид сбоку в Q1 (sideCx=320, sideCy=126)
   doc.setLineDashPattern([8, 1.8, 1, 1.8], 0);
@@ -1115,20 +1121,20 @@ function renderSheet2Roller(doc: jsPDF) {
   doc.setFillColor(0, 0, 0);
   doc.setLineWidth(T);
   doc.circle(d4Hx, d4Hy, 0.65, 'F');
-  doc.line(d4Hx, d4Hy, sideCx + 66, 18);
-  doc.line(sideCx + 66, 18, sideCx + 96, 18);
-  gostText(doc, 'Деф. 4 (8 отв. М12)', sideCx + 81, 15.2, 3.0, { maxWidth: 28 });
+  doc.line(d4Hx, d4Hy, sideCx + 66, 16);
+  doc.line(sideCx + 66, 16, sideCx + 96, 16);
+  gostText(doc, 'Деф. 4 (8 отв. М12)', sideCx + 81, 13.2, 3.0, { maxWidth: 28 });
 
-  // Технические требования (снизу слева в Q1: x=24..238, y=249..293)
-  gostText(doc, 'Технические требования', 131, 249.5, 3.3);
+  // Технические требования (снизу слева в Q1: x=24..234, y=245..286)
+  gostText(doc, 'Технические требования', 129, 245.5, 3.3);
   doc.setLineWidth(T);
-  doc.line(108, 251.8, 154, 251.8);
+  doc.line(106, 247.8, 152, 247.8);
   T170_TECH_REQ_LINES.forEach((line, idx) => {
-    gostText(doc, line, 24, 256.0 + idx * 4.55, 2.35, { align: 'left', maxWidth: 214 });
+    gostText(doc, line, 24, 252.0 + idx * 4.45, 2.35, { align: 'left', maxWidth: 208 });
   });
 
-  // Форма 1 в правом нижнем углу Q1 (x=243, y=242 -> вплотную к разделителям 428 и 297)
-  drawForm1TitleBlock(doc, split.midX - 185, split.midY - 55, {
+  // Форма 1 в правом нижнем углу Q1 (x=238, y=237 -> с просветом 5 мм до осей 428 и 297)
+  drawForm1TitleBlock(doc, split.q1x + split.quadW - 185, split.q1y + split.quadH - 55, {
     designation,
     titleLines: ['Опорный каток'],
     materialLine: T170_PROJECT.partMaterial,
@@ -1140,11 +1146,11 @@ function renderSheet2Roller(doc: jsPDF) {
   });
 
   // ============================================================
-  // ЧАСТЬ 2 (Q2: x=20..428, y=297..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
+  // ЧАСТЬ 2 (Q2: x=20..423, y=302..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
   // ============================================================
   const K = T170_KKS_LAYOUT;
-  const q2x = split.frameX;
-  const q2y = split.midY;
+  const q2x = split.q2x;
+  const q2y = split.q2y;
 
   drawTechCardTopStamp(doc, q2x, q2y, designation);
 
@@ -1164,28 +1170,28 @@ function renderSheet2Roller(doc: jsPDF) {
 
   gostText(doc, '№', q2x + 9, kHdrY + 8.5, 2.7, { maxWidth: 16 });
   gostText(doc, 'позиции', q2x + 9, kHdrY + 13.5, 2.5, { maxWidth: 16 });
-  gostText(doc, 'Наименование', q2x + 52, kHdrY + 8.5, 2.9, { maxWidth: 64 });
-  gostText(doc, 'дефектов', q2x + 52, kHdrY + 13.5, 2.9, { maxWidth: 64 });
-  gostText(doc, 'Способ обнаружения', q2x + 130, kHdrY + 8.5, 2.8, { maxWidth: 84 });
-  gostText(doc, 'дефектов, инструмент', q2x + 130, kHdrY + 13.5, 2.7, { maxWidth: 84 });
+  gostText(doc, 'Наименование', q2x + 51.5, kHdrY + 8.5, 2.9, { maxWidth: 63 });
+  gostText(doc, 'дефектов', q2x + 51.5, kHdrY + 13.5, 2.9, { maxWidth: 63 });
+  gostText(doc, 'Способ обнаружения', q2x + 128.5, kHdrY + 8.5, 2.8, { maxWidth: 83 });
+  gostText(doc, 'дефектов, инструмент', q2x + 128.5, kHdrY + 13.5, 2.7, { maxWidth: 83 });
 
-  gostText(doc, 'Размеры, мм', q2x + 225, kHdrY + 3, 2.8, { maxWidth: 98 });
-  gostText(doc, 'допустимые без ремонта', q2x + 225, kHdrY + 9, 2.6, { maxWidth: 98 });
-  gostText(doc, 'по чертежу', q2x + 191, kHdrY + 17, 2.5, { maxWidth: 32 });
-  gostText(doc, 'новый', q2x + 225, kHdrY + 17, 2.5, { maxWidth: 32 });
-  gostText(doc, 'бывшие в', q2x + 259, kHdrY + 15.2, 2.3, { maxWidth: 32 });
-  gostText(doc, 'эксплуатации', q2x + 259, kHdrY + 19.0, 2.2, { maxWidth: 32 });
+  gostText(doc, 'Размеры, мм', q2x + 223, kHdrY + 3, 2.8, { maxWidth: 98 });
+  gostText(doc, 'допустимые без ремонта', q2x + 223, kHdrY + 9, 2.6, { maxWidth: 98 });
+  gostText(doc, 'по чертежу', q2x + 189, kHdrY + 17, 2.5, { maxWidth: 32 });
+  gostText(doc, 'новый', q2x + 223, kHdrY + 17, 2.5, { maxWidth: 32 });
+  gostText(doc, 'бывшие в', q2x + 257, kHdrY + 15.2, 2.3, { maxWidth: 32 });
+  gostText(doc, 'эксплуатации', q2x + 257, kHdrY + 19.0, 2.2, { maxWidth: 32 });
 
-  gostText(doc, 'Заключение и способ', q2x + 342, kHdrY + 8.5, 2.9, { maxWidth: 126 });
-  gostText(doc, 'устранения дефектов', q2x + 342, kHdrY + 13.5, 2.9, { maxWidth: 126 });
+  gostText(doc, 'Заключение и способ', q2x + 338.5, kHdrY + 8.5, 2.9, { maxWidth: 124 });
+  gostText(doc, 'устранения дефектов', q2x + 338.5, kHdrY + 13.5, 2.9, { maxWidth: 124 });
 
-  // Тело ККС: 17 строк × 14 мм = 238 мм
+  // Тело ККС: 17 строк -> высота 233 мм (y=40..273)
   const kBodyY = kHdrY + K.hdrH;
   doc.setLineWidth(S);
-  doc.rect(q2x, kBodyY, K.w, K.rowsCount * K.rowH, 'FD');
+  doc.rect(q2x, kBodyY, K.w, K.bodyH, 'FD');
   doc.setLineWidth(T);
   K.cols.slice(1, -1).forEach((cx) =>
-    doc.line(q2x + cx, kBodyY, q2x + cx, kBodyY + K.rowsCount * K.rowH),
+    doc.line(q2x + cx, kBodyY, q2x + cx, kBodyY + K.bodyH),
   );
 
   for (let idx = 0; idx < K.rowsCount; idx++) {
@@ -1200,77 +1206,77 @@ function renderSheet2Roller(doc: jsPDF) {
       .forEach((ln, li, arr) => {
         const yOff =
           arr.length === 1
-            ? 7
+            ? K.rowH / 2
             : arr.length === 2
-              ? 4.8 + li * 4.4
+              ? 4.6 + li * 4.4
               : arr.length === 3
-                ? 3.2 + li * 3.8
-                : 2.3 + li * 3.1;
+                ? 3.1 + li * 3.75
+                : 2.2 + li * 3.05;
         gostText(doc, ln, q2x + 20, ryPos + yOff, arr.length >= 4 ? 2.25 : 2.5, {
           align: 'left',
-          maxWidth: 64,
+          maxWidth: 63,
         });
       });
     wrapTextLines(d.controlMethod, 32)
       .slice(0, 3)
       .forEach((ln, li, arr) => {
         const yOff =
-          arr.length === 1 ? 7 : arr.length === 2 ? 4.8 + li * 4.4 : 3.2 + li * 3.8;
-        gostText(doc, ln, q2x + 88, ryPos + yOff, 2.45, { align: 'left', maxWidth: 84 });
+          arr.length === 1 ? K.rowH / 2 : arr.length === 2 ? 4.6 + li * 4.4 : 3.1 + li * 3.75;
+        gostText(doc, ln, q2x + 87, ryPos + yOff, 2.45, { align: 'left', maxWidth: 83 });
       });
-    gostText(doc, d.byDrawing, q2x + 191, ryPos + K.rowH / 2, 2.7, { maxWidth: 32 });
-    gostText(doc, d.newDim, q2x + 225, ryPos + K.rowH / 2, 2.7, { maxWidth: 32 });
-    gostText(doc, d.usedPermissible, q2x + 259, ryPos + K.rowH / 2, 2.6, { maxWidth: 32 });
+    gostText(doc, d.byDrawing, q2x + 189, ryPos + K.rowH / 2, 2.7, { maxWidth: 32 });
+    gostText(doc, d.newDim, q2x + 223, ryPos + K.rowH / 2, 2.7, { maxWidth: 32 });
+    gostText(doc, d.usedPermissible, q2x + 257, ryPos + K.rowH / 2, 2.6, { maxWidth: 32 });
     wrapTextLines(d.restorationMethod, 52)
       .slice(0, 4)
       .forEach((ln, li, arr) => {
         const yOff =
           arr.length === 1
-            ? 7
+            ? K.rowH / 2
             : arr.length === 2
-              ? 4.8 + li * 4.4
+              ? 4.6 + li * 4.4
               : arr.length === 3
-                ? 3.2 + li * 3.8
-                : 2.3 + li * 3.1;
-        gostText(doc, ln, q2x + 278, ryPos + yOff, arr.length >= 4 ? 2.25 : 2.5, {
+                ? 3.1 + li * 3.75
+                : 2.2 + li * 3.05;
+        gostText(doc, ln, q2x + 276, ryPos + yOff, arr.length >= 4 ? 2.25 : 2.5, {
           align: 'left',
-          maxWidth: 128,
+          maxWidth: 125,
         });
       });
   }
 
-  drawCardFooterBar(doc, q2x, q2y + 278, 'ККС', 'Карта контроля и сортировки');
+  drawCardFooterBar(doc, q2x, q2y + split.footerY, 'ККС', 'Карта контроля и сортировки');
 
   // ============================================================
-  // ЧАСТЬ 3 (Q3: x=428..836, y=5..297): МК ЛИСТ 1 (строки 01..20)
+  // ЧАСТЬ 3 (Q3: x=433..836, y=5..292): МК ЛИСТ 1 (строки 01..20)
   // ============================================================
   const ML = T170_MK_LAYOUT;
-  const q3x = split.midX;
-  const q3y = split.frameY;
+  const q3x = split.q3x;
+  const q3y = split.q3y;
 
   // Верхняя полоса Дубл./Взам./Подпись (слева) и таблица Изм. (справа)
   doc.setFillColor(255, 255, 255);
   doc.setLineWidth(S);
-  doc.rect(q3x, q3y, 138, ML.topStripH, 'FD');
+  doc.rect(q3x, q3y, 136, ML.topStripH, 'FD');
   doc.setLineWidth(T);
-  doc.line(q3x, q3y + 6, q3x + 138, q3y + 6);
-  doc.line(q3x, q3y + 12, q3x + 138, q3y + 12);
-  [36, 68, 103].forEach((cx) => doc.line(q3x + cx, q3y, q3x + cx, q3y + ML.topStripH));
+  doc.line(q3x, q3y + 6, q3x + 136, q3y + 6);
+  doc.line(q3x, q3y + 12, q3x + 136, q3y + 12);
+  [36, 68, 102].forEach((cx) => doc.line(q3x + cx, q3y, q3x + cx, q3y + ML.topStripH));
   gostText(doc, 'Дубл.', q3x + 18, q3y + 3, 2.7);
   gostText(doc, 'Взам.', q3x + 18, q3y + 9, 2.7);
   gostText(doc, 'Подпись', q3x + 18, q3y + 15, 2.7);
 
   doc.setLineWidth(S);
-  doc.rect(q3x + 290, q3y, 118, ML.topStripH, 'FD');
+  doc.rect(q3x + 285, q3y, 118, ML.topStripH, 'FD');
   doc.setLineWidth(T);
-  doc.line(q3x + 290, q3y + 6, q3x + 408, q3y + 6);
-  doc.line(q3x + 290, q3y + 12, q3x + 408, q3y + 12);
-  [306, 324, 352, 380].forEach((cx) => doc.line(q3x + cx, q3y, q3x + cx, q3y + ML.topStripH));
-  gostText(doc, 'Изм', q3x + 298, q3y + 15, 2.5);
-  gostText(doc, 'Лист', q3x + 315, q3y + 15, 2.5);
-  gostText(doc, 'Докум', q3x + 338, q3y + 15, 2.5);
-  gostText(doc, 'Подп', q3x + 366, q3y + 15, 2.5);
-  gostText(doc, 'Дата', q3x + 394, q3y + 15, 2.5);
+  doc.line(q3x + 285, q3y + 6, q3x + ML.w, q3y + 6);
+  doc.line(q3x + 285, q3y + 12, q3x + ML.w, q3y + 12);
+  [301, 319, 347, 375].forEach((cx) => doc.line(q3x + cx, q3y, q3x + cx, q3y + ML.topStripH));
+  gostText(doc, 'Изм', q3x + 293, q3y + 15, 2.5);
+  gostText(doc, 'Лист', q3x + 310, q3y + 15, 2.5);
+  gostText(doc, 'Докум', q3x + 333, q3y + 15, 2.5);
+  gostText(doc, 'Подп', q3x + 361, q3y + 15, 2.5);
+  gostText(doc, 'Дата', q3x + 389, q3y + 15, 2.5);
 
   drawTechCardTopStamp(doc, q3x, q3y + ML.topStripH, designation);
   drawMkTableHeader(doc, q3x, q3y + ML.topStripH + ML.stampH);
@@ -1278,22 +1284,22 @@ function renderSheet2Roller(doc: jsPDF) {
     doc,
     q3x,
     q3y + ML.topStripH + ML.stampH + ML.hdrH,
-    278 - (ML.topStripH + ML.stampH + ML.hdrH),
+    split.footerY - (ML.topStripH + ML.stampH + ML.hdrH),
     mkSheet1Rows,
   );
   drawCardFooterBar(
     doc,
     q3x,
-    q3y + 278,
+    q3y + split.footerY,
     'МК',
     `Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`,
   );
 
   // ============================================================
-  // ЧАСТЬ 4 (Q4: x=428..836, y=297..589): МК ЛИСТ 2 (строки 21..46)
+  // ЧАСТЬ 4 (Q4: x=433..836, y=302..589): МК ЛИСТ 2 (строки 21..46)
   // ============================================================
-  const q4x = split.midX;
-  const q4y = split.midY;
+  const q4x = split.q4x;
+  const q4y = split.q4y;
 
   drawTechCardTopStamp(doc, q4x, q4y, designation);
   drawMkTableHeader(doc, q4x, q4y + ML.stampH);
@@ -1301,19 +1307,19 @@ function renderSheet2Roller(doc: jsPDF) {
     doc,
     q4x,
     q4y + ML.stampH + ML.hdrH,
-    278 - (ML.stampH + ML.hdrH),
+    split.footerY - (ML.stampH + ML.hdrH),
     mkSheet2Rows,
   );
   drawCardFooterBar(
     doc,
     q4x,
-    q4y + 278,
+    q4y + split.footerY,
     'МК',
     `Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`,
   );
 
-  gostText(doc, 'Копировал', q4x + 330, q4y + 294.2, 2.9);
-  gostText(doc, 'Формат   А1', q4x + 394, q4y + 294.2, 2.9);
+  gostText(doc, 'Копировал', q4x + 325, 591.1, 2.9);
+  gostText(doc, 'Формат   А1', q4x + 389, 591.1, 2.9);
 }
 
 export function buildT170A1PdfBuffer(fontPath?: string): Buffer {

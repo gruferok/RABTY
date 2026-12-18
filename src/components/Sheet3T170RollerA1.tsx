@@ -135,7 +135,7 @@ const TechCardTopStamp: React.FC<{
   const S = GOST_STROKES.thick;
   const T = GOST_STROKES.thin;
   const cols = T170_STAMP_COLS;
-  const totalW = 408;
+  const totalW = T170_SHEET2_SPLIT.quadW;
   const h = 18;
   const xPos: number[] = [];
   let acc = 0;
@@ -207,7 +207,7 @@ const MkTableHeader: React.FC<{ y: number }> = ({ y }) => {
       <GostText x={L.xShop + 6} y={3.5} size={2.4} slant={SLANT}>уч.</GostText>
       <GostText x={L.xSector + 6} y={3.5} size={2.4} slant={SLANT}>РМ</GostText>
       <GostText x={L.xRm + 8} y={3.5} size={2.4} slant={SLANT}>Опер.</GostText>
-      <GostText x={(L.xOp + L.xNameEnd) / 2} y={3.5} size={2.6} maxWidth={140} slant={SLANT}>
+      <GostText x={(L.xOp + L.xNameEnd) / 2} y={3.5} size={2.6} maxWidth={138} slant={SLANT}>
         Код, наименование операции
       </GostText>
       <GostText x={(L.xNameEnd + L.w) / 2} y={3.5} size={2.6} maxWidth={184} slant={SLANT}>
@@ -401,14 +401,15 @@ const CardFooterBar: React.FC<{
   title: string;
 }> = ({ y, code, title }) => {
   const S = GOST_STROKES.thick;
+  const w = T170_SHEET2_SPLIT.quadW;
   return (
     <g transform={`translate(0, ${y})`}>
-      <rect x={0} y={0} width={408} height={14} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+      <rect x={0} y={0} width={w} height={14} fill="#ffffff" stroke="#000000" strokeWidth={S} />
       <line x1={38} y1={0} x2={38} y2={14} stroke="#000000" strokeWidth={S} />
       <GostText x={19} y={7} size={5.8} slant={SLANT}>
         {code}
       </GostText>
-      <GostText x={223} y={7} size={4.8} maxWidth={356} slant={SLANT}>
+      <GostText x={(38 + w) / 2} y={7} size={4.8} maxWidth={w - 52} slant={SLANT}>
         {title}
       </GostText>
     </g>
@@ -519,9 +520,13 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
         showOuterFormatBorder={false}
         showKompasWatermark={true}
       >
-        {/* Разделение листа на 4 равные части (2×2): Q1 Деталь, Q2 ККС, Q3 МК (01..20), Q4 МК (21..46) */}
-        <line x1={split.midX} y1={split.frameY} x2={split.midX} y2={split.frameY + split.frameH} stroke="#000000" strokeWidth={S} />
-        <line x1={split.frameX} y1={split.midY} x2={split.frameX + split.frameW} y2={split.midY} stroke="#000000" strokeWidth={S} />
+        {/* Разделение листа на 4 самостоятельные части (2×2) с просветом 10 мм и тонкими линиями разделения (как на образце КОМПАС-3D) */}
+        <line x1={split.midX} y1={split.frameY} x2={split.midX} y2={split.frameY + split.frameH} stroke="#000000" strokeWidth={0.22} />
+        <line x1={split.frameX} y1={split.midY} x2={split.frameX + split.frameW} y2={split.midY} stroke="#000000" strokeWidth={0.22} />
+        <rect x={split.q1x} y={split.q1y} width={split.quadW} height={split.quadH} fill="none" stroke="#000000" strokeWidth={S} />
+        <rect x={split.q2x} y={split.q2y} width={split.quadW} height={split.quadH} fill="none" stroke="#000000" strokeWidth={S} />
+        <rect x={split.q3x} y={split.q3y} width={split.quadW} height={split.quadH} fill="none" stroke="#000000" strokeWidth={S} />
+        <rect x={split.q4x} y={split.q4y} width={split.quadW} height={split.quadH} fill="none" stroke="#000000" strokeWidth={S} />
 
         {/* ============================================================
             ЧАСТЬ 1 (Q1: x=20..428, y=5..297): ЧЕРТЁЖ ОПОРНОГО КАТКА 50-21-147СП (М 1:1,25)
@@ -625,22 +630,22 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           <RoughnessMark x={xR + 1} y={ry - rBore} label="Ra 1,6" />
 
           {/* Выноски дефектов */}
-          <circle cx={rx - 18} cy={ry - rTread} r={0.65} fill="#000000" />
-          <polyline points={`${rx - 18},${ry - rTread} ${rx - 12},16 ${rx + 12},16`} fill="none" stroke="#000000" strokeWidth={T} />
-          <GostText x={rx} y={13.2} size={3.2} slant={SLANT}>Деф. 1</GostText>
+          <circle cx={rx + 28} cy={ry - rTread} r={0.65} fill="#000000" />
+          <polyline points={`${rx + 28},${ry - rTread} ${rx + 32},13 ${rx + 54},13`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={rx + 43} y={10.2} size={3.2} slant={SLANT}>Деф. 1</GostText>
 
           <circle cx={xGL} cy={ry + rTread - 14} r={0.65} fill="#000000" />
           <polyline points={`${xGL},${ry + rTread - 14} ${xGL + 14},${ry + rTread - 26} ${xGL + 38},${ry + rTread - 26}`} fill="none" stroke="#000000" strokeWidth={T} />
           <GostText x={xGL + 26} y={ry + rTread - 28.8} size={3.1} slant={SLANT}>Деф. 2</GostText>
 
-          <circle cx={xL + 16} cy={ry - rBore} r={0.65} fill="#000000" />
-          <polyline points={`${xL + 16},${ry - rBore} ${xL + 2},25 ${xL - 22},25`} fill="none" stroke="#000000" strokeWidth={T} />
-          <GostText x={xL - 10} y={22.2} size={3.1} slant={SLANT}>Деф. 3</GostText>
+          <circle cx={xL + 18} cy={ry - rBore} r={0.65} fill="#000000" />
+          <polyline points={`${xL + 18},${ry - rBore} ${xL + 30},${ry - 12} ${xL + 52},${ry - 12}`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={xL + 41} y={ry - 14.8} size={3.1} slant={SLANT}>Деф. 3</GostText>
 
           <circle cx={xR - 4} cy={ry - (rBore + rCone) / 2} r={0.65} fill="#000000" />
-          <polyline points={`${xR - 4},${ry - (rBore + rCone) / 2} ${xR + 10},19 ${xR + 34},19`} fill="none" stroke="#000000" strokeWidth={T} />
-          <GostText x={xR + 22} y={16.2} size={3.1} slant={SLANT}>Деф. 5</GostText>
-          <GostText x={xR + 22} y={21.8} size={2.7} slant={SLANT}>Ø146×15°</GostText>
+          <polyline points={`${xR - 4},${ry - (rBore + rCone) / 2} ${xR + 10},17 ${xR + 34},17`} fill="none" stroke="#000000" strokeWidth={T} />
+          <GostText x={xR + 22} y={14.2} size={3.1} slant={SLANT}>Деф. 5</GostText>
+          <GostText x={xR + 22} y={19.8} size={2.7} slant={SLANT}>Ø146×15°</GostText>
         </g>
 
         {/* Вид сбоку в Q1 (sideCx=320, sideCy=126) */}
@@ -685,8 +690,8 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
             return (
               <g>
                 <circle cx={hx} cy={hy} r={0.65} fill="#000000" />
-                <polyline points={`${hx},${hy} ${sideCx + 66},18 ${sideCx + 96},18`} fill="none" stroke="#000000" strokeWidth={T} />
-                <GostText x={sideCx + 81} y={15.2} size={3.0} maxWidth={28} slant={SLANT}>
+                <polyline points={`${hx},${hy} ${sideCx + 66},16 ${sideCx + 96},16`} fill="none" stroke="#000000" strokeWidth={T} />
+                <GostText x={sideCx + 81} y={13.2} size={3.0} maxWidth={28} slant={SLANT}>
                   Деф. 4 (8 отв. М12)
                 </GostText>
               </g>
@@ -694,18 +699,18 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           })()}
         </g>
 
-        {/* Технические требования (снизу слева в Q1: x=24..238, y=249..293) */}
+        {/* Технические требования (снизу слева в Q1: x=24..234, y=245..286) */}
         <g>
-          <GostText x={131} y={249.5} size={3.3} slant={SLANT}>Технические требования</GostText>
-          <line x1={108} y1={251.8} x2={154} y2={251.8} stroke="#000000" strokeWidth={T} />
+          <GostText x={129} y={245.5} size={3.3} slant={SLANT}>Технические требования</GostText>
+          <line x1={106} y1={247.8} x2={152} y2={247.8} stroke="#000000" strokeWidth={T} />
           {T170_TECH_REQ_LINES.map((line, idx) => (
             <GostText
               key={`tr-${idx}`}
               x={24}
-              y={256.0 + idx * 4.55}
+              y={252.0 + idx * 4.45}
               size={2.35}
               anchor="start"
-              maxWidth={214}
+              maxWidth={208}
               slant={SLANT}
             >
               {line}
@@ -713,10 +718,10 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
           ))}
         </g>
 
-        {/* Форма 1 в правом нижнем углу Q1 (x=243, y=242 -> вплотную к разделителям 428 и 297) */}
+        {/* Форма 1 в правом нижнем углу Q1 (x=238, y=237 -> с просветом 5 мм до осей 428 и 297) */}
         <Form1TitleBlock
-          x={split.midX - 185}
-          y={split.midY - 55}
+          x={split.q1x + split.quadW - 185}
+          y={split.q1y + split.quadH - 55}
           designationSuffix="ПЦ"
           customDesignation={designation}
           titleLines={['Опорный каток']}
@@ -734,9 +739,9 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
         />
 
         {/* ============================================================
-            ЧАСТЬ 2 (Q2: x=20..428, y=297..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
+            ЧАСТЬ 2 (Q2: x=20..423, y=302..589): ККС — КАРТА КОНТРОЛЯ И СОРТИРОВКИ
             ============================================================ */}
-        <g transform={`translate(${split.frameX}, ${split.midY})`}>
+        <g transform={`translate(${split.q2x}, ${split.q2y})`}>
           <TechCardTopStamp y={0} designation={designation} />
 
           {/* Шапка таблицы ККС (y=18..40, высота 22 мм) */}
@@ -751,27 +756,27 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
 
           <GostText x={9} y={K.stampH + 8.5} size={2.7} maxWidth={16} slant={SLANT}>№</GostText>
           <GostText x={9} y={K.stampH + 13.5} size={2.5} maxWidth={16} slant={SLANT}>позиции</GostText>
-          <GostText x={52} y={K.stampH + 8.5} size={2.9} maxWidth={64} slant={SLANT}>Наименование</GostText>
-          <GostText x={52} y={K.stampH + 13.5} size={2.9} maxWidth={64} slant={SLANT}>дефектов</GostText>
-          <GostText x={130} y={K.stampH + 8.5} size={2.8} maxWidth={84} slant={SLANT}>Способ обнаружения</GostText>
-          <GostText x={130} y={K.stampH + 13.5} size={2.7} maxWidth={84} slant={SLANT}>дефектов, инструмент</GostText>
+          <GostText x={51.5} y={K.stampH + 8.5} size={2.9} maxWidth={63} slant={SLANT}>Наименование</GostText>
+          <GostText x={51.5} y={K.stampH + 13.5} size={2.9} maxWidth={63} slant={SLANT}>дефектов</GostText>
+          <GostText x={128.5} y={K.stampH + 8.5} size={2.8} maxWidth={83} slant={SLANT}>Способ обнаружения</GostText>
+          <GostText x={128.5} y={K.stampH + 13.5} size={2.7} maxWidth={83} slant={SLANT}>дефектов, инструмент</GostText>
 
-          <GostText x={225} y={K.stampH + 3} size={2.8} maxWidth={98} slant={SLANT}>Размеры, мм</GostText>
-          <GostText x={225} y={K.stampH + 9} size={2.6} maxWidth={98} slant={SLANT}>допустимые без ремонта</GostText>
-          <GostText x={191} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>по чертежу</GostText>
-          <GostText x={225} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>новый</GostText>
-          <GostText x={259} y={K.stampH + 15.2} size={2.3} maxWidth={32} slant={SLANT}>бывшие в</GostText>
-          <GostText x={259} y={K.stampH + 19.0} size={2.2} maxWidth={32} slant={SLANT}>эксплуатации</GostText>
+          <GostText x={223} y={K.stampH + 3} size={2.8} maxWidth={98} slant={SLANT}>Размеры, мм</GostText>
+          <GostText x={223} y={K.stampH + 9} size={2.6} maxWidth={98} slant={SLANT}>допустимые без ремонта</GostText>
+          <GostText x={189} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>по чертежу</GostText>
+          <GostText x={223} y={K.stampH + 17} size={2.5} maxWidth={32} slant={SLANT}>новый</GostText>
+          <GostText x={257} y={K.stampH + 15.2} size={2.3} maxWidth={32} slant={SLANT}>бывшие в</GostText>
+          <GostText x={257} y={K.stampH + 19.0} size={2.2} maxWidth={32} slant={SLANT}>эксплуатации</GostText>
 
-          <GostText x={342} y={K.stampH + 8.5} size={2.9} maxWidth={126} slant={SLANT}>Заключение и способ</GostText>
-          <GostText x={342} y={K.stampH + 13.5} size={2.9} maxWidth={126} slant={SLANT}>устранения дефектов</GostText>
+          <GostText x={338.5} y={K.stampH + 8.5} size={2.9} maxWidth={124} slant={SLANT}>Заключение и способ</GostText>
+          <GostText x={338.5} y={K.stampH + 13.5} size={2.9} maxWidth={124} slant={SLANT}>устранения дефектов</GostText>
 
-          {/* Тело ККС: 17 строк × 14 мм = 238 мм (y=40..278) */}
+          {/* Тело ККС: 17 строк -> 233 мм (y=40..273) */}
           <rect
             x={0}
             y={K.stampH + K.hdrH}
             width={K.w}
-            height={K.rowsCount * K.rowH}
+            height={K.bodyH}
             fill="#ffffff"
             stroke="#000000"
             strokeWidth={S}
@@ -782,7 +787,7 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
               x1={cx}
               y1={K.stampH + K.hdrH}
               x2={cx}
-              y2={K.stampH + K.hdrH + K.rowsCount * K.rowH}
+              y2={K.stampH + K.hdrH + K.bodyH}
               stroke="#000000"
               strokeWidth={T}
             />
@@ -808,16 +813,16 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
                           y={
                             ryPos +
                             (arr.length === 1
-                              ? 7
+                              ? K.rowH / 2
                               : arr.length === 2
-                                ? 4.8 + li * 4.4
+                                ? 4.6 + li * 4.4
                                 : arr.length === 3
-                                  ? 3.2 + li * 3.8
-                                  : 2.3 + li * 3.1)
+                                  ? 3.1 + li * 3.75
+                                  : 2.2 + li * 3.05)
                           }
                           size={arr.length >= 4 ? 2.25 : 2.5}
                           anchor="start"
-                          maxWidth={64}
+                          maxWidth={63}
                           slant={SLANT}
                         >
                           {ln}
@@ -828,23 +833,23 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
                       .map((ln, li, arr) => (
                         <GostText
                           key={`kc-${li}`}
-                          x={88}
-                          y={ryPos + (arr.length === 1 ? 7 : arr.length === 2 ? 4.8 + li * 4.4 : 3.2 + li * 3.8)}
+                          x={87}
+                          y={ryPos + (arr.length === 1 ? K.rowH / 2 : arr.length === 2 ? 4.6 + li * 4.4 : 3.1 + li * 3.75)}
                           size={2.45}
                           anchor="start"
-                          maxWidth={84}
+                          maxWidth={83}
                           slant={SLANT}
                         >
                           {ln}
                         </GostText>
                       ))}
-                    <GostText x={191} y={ryPos + K.rowH / 2} size={2.7} maxWidth={32} slant={SLANT}>
+                    <GostText x={189} y={ryPos + K.rowH / 2} size={2.7} maxWidth={32} slant={SLANT}>
                       {defect.byDrawing}
                     </GostText>
-                    <GostText x={225} y={ryPos + K.rowH / 2} size={2.7} maxWidth={32} slant={SLANT}>
+                    <GostText x={223} y={ryPos + K.rowH / 2} size={2.7} maxWidth={32} slant={SLANT}>
                       {defect.newDim}
                     </GostText>
-                    <GostText x={259} y={ryPos + K.rowH / 2} size={2.6} maxWidth={32} slant={SLANT}>
+                    <GostText x={257} y={ryPos + K.rowH / 2} size={2.6} maxWidth={32} slant={SLANT}>
                       {defect.usedPermissible}
                     </GostText>
                     {wrapTextLines(defect.restorationMethod, 52)
@@ -852,20 +857,20 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
                       .map((ln, li, arr) => (
                         <GostText
                           key={`kr-${li}`}
-                          x={278}
+                          x={276}
                           y={
                             ryPos +
                             (arr.length === 1
-                              ? 7
+                              ? K.rowH / 2
                               : arr.length === 2
-                                ? 4.8 + li * 4.4
+                                ? 4.6 + li * 4.4
                                 : arr.length === 3
-                                  ? 3.2 + li * 3.8
-                                  : 2.3 + li * 3.1)
+                                  ? 3.1 + li * 3.75
+                                  : 2.2 + li * 3.05)
                           }
                           size={arr.length >= 4 ? 2.25 : 2.5}
                           anchor="start"
-                          maxWidth={128}
+                          maxWidth={125}
                           slant={SLANT}
                         >
                           {ln}
@@ -877,70 +882,70 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
             );
           })}
 
-          <CardFooterBar y={278} code="ККС" title="Карта контроля и сортировки" />
+          <CardFooterBar y={split.footerY} code="ККС" title="Карта контроля и сортировки" />
         </g>
 
         {/* ============================================================
-            ЧАСТЬ 3 (Q3: x=428..836, y=5..297): МК ЛИСТ 1 (строки 01..20)
+            ЧАСТЬ 3 (Q3: x=433..836, y=5..292): МК ЛИСТ 1 (строки 01..20)
             ============================================================ */}
-        <g transform={`translate(${split.midX}, ${split.frameY})`}>
-          {/* Верхняя полоса Дубл./Взам./Подпись (слева) и таблица Изм. (справа) — как на образце c528_tr.jpg */}
-          <rect x={0} y={0} width={138} height={ML.topStripH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          <line x1={0} y1={6} x2={138} y2={6} stroke="#000000" strokeWidth={T} />
-          <line x1={0} y1={12} x2={138} y2={12} stroke="#000000" strokeWidth={T} />
-          {[36, 68, 103].map((cx) => (
+        <g transform={`translate(${split.q3x}, ${split.q3y})`}>
+          {/* Верхняя полоса Дубл./Взам./Подпись (слева) и таблица Изм. (справа) */}
+          <rect x={0} y={0} width={136} height={ML.topStripH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+          <line x1={0} y1={6} x2={136} y2={6} stroke="#000000" strokeWidth={T} />
+          <line x1={0} y1={12} x2={136} y2={12} stroke="#000000" strokeWidth={T} />
+          {[36, 68, 102].map((cx) => (
             <line key={`mdv-${cx}`} x1={cx} y1={0} x2={cx} y2={ML.topStripH} stroke="#000000" strokeWidth={T} />
           ))}
           <GostText x={18} y={3} size={2.7} slant={SLANT}>Дубл.</GostText>
           <GostText x={18} y={9} size={2.7} slant={SLANT}>Взам.</GostText>
           <GostText x={18} y={15} size={2.7} slant={SLANT}>Подпись</GostText>
 
-          <rect x={290} y={0} width={118} height={ML.topStripH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
-          <line x1={290} y1={6} x2={408} y2={6} stroke="#000000" strokeWidth={T} />
-          <line x1={290} y1={12} x2={408} y2={12} stroke="#000000" strokeWidth={T} />
-          {[306, 324, 352, 380].map((cx) => (
+          <rect x={285} y={0} width={118} height={ML.topStripH} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+          <line x1={285} y1={6} x2={ML.w} y2={6} stroke="#000000" strokeWidth={T} />
+          <line x1={285} y1={12} x2={ML.w} y2={12} stroke="#000000" strokeWidth={T} />
+          {[301, 319, 347, 375].map((cx) => (
             <line key={`miz-${cx}`} x1={cx} y1={0} x2={cx} y2={ML.topStripH} stroke="#000000" strokeWidth={T} />
           ))}
-          <GostText x={298} y={15} size={2.5} slant={SLANT}>Изм</GostText>
-          <GostText x={315} y={15} size={2.5} slant={SLANT}>Лист</GostText>
-          <GostText x={338} y={15} size={2.5} slant={SLANT}>Докум</GostText>
-          <GostText x={366} y={15} size={2.5} slant={SLANT}>Подп</GostText>
-          <GostText x={394} y={15} size={2.5} slant={SLANT}>Дата</GostText>
+          <GostText x={293} y={15} size={2.5} slant={SLANT}>Изм</GostText>
+          <GostText x={310} y={15} size={2.5} slant={SLANT}>Лист</GostText>
+          <GostText x={333} y={15} size={2.5} slant={SLANT}>Докум</GostText>
+          <GostText x={361} y={15} size={2.5} slant={SLANT}>Подп</GostText>
+          <GostText x={389} y={15} size={2.5} slant={SLANT}>Дата</GostText>
 
           <TechCardTopStamp y={ML.topStripH} designation={designation} />
           <MkTableHeader y={ML.topStripH + ML.stampH} />
           <MkRowsBody
             y={ML.topStripH + ML.stampH + ML.hdrH}
-            height={278 - (ML.topStripH + ML.stampH + ML.hdrH)}
+            height={split.footerY - (ML.topStripH + ML.stampH + ML.hdrH)}
             rows={mkSheet1Rows}
           />
           <CardFooterBar
-            y={278}
+            y={split.footerY}
             code="МК"
             title={`Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`}
           />
         </g>
 
         {/* ============================================================
-            ЧАСТЬ 4 (Q4: x=428..836, y=297..589): МК ЛИСТ 2 (строки 21..46)
+            ЧАСТЬ 4 (Q4: x=433..836, y=302..589): МК ЛИСТ 2 (строки 21..46)
             ============================================================ */}
-        <g transform={`translate(${split.midX}, ${split.midY})`}>
+        <g transform={`translate(${split.q4x}, ${split.q4y})`}>
           <TechCardTopStamp y={0} designation={designation} />
           <MkTableHeader y={ML.stampH} />
           <MkRowsBody
             y={ML.stampH + ML.hdrH}
-            height={278 - (ML.stampH + ML.hdrH)}
+            height={split.footerY - (ML.stampH + ML.hdrH)}
             rows={mkSheet2Rows}
           />
           <CardFooterBar
-            y={278}
+            y={split.footerY}
             code="МК"
             title={`Маршрутная карта на ремонт Опорного катка ${T170_PROJECT.partNumber}`}
           />
-
-          <GostText x={330} y={294.2} size={2.9} slant={SLANT}>Копировал</GostText>
-          <GostText x={394} y={294.2} size={2.9} slant={SLANT}>Формат   А1</GostText>
         </g>
+
+        <GostText x={split.q4x + 325} y={591.1} size={2.9} slant={SLANT}>Копировал</GostText>
+        <GostText x={split.q4x + 389} y={591.1} size={2.9} slant={SLANT}>Формат   А1</GostText>
       </GostSheetFrame>
     </svg>
   );
