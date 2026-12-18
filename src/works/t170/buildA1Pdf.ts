@@ -187,7 +187,40 @@ function wrapTextLines(text: string, maxChars: number): string[] {
   return lines;
 }
 
-function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string) {
+function drawLeftMarginBoxes(doc: jsPDF, topY: number, bottomY: number) {
+  const S = GOST_STROKES.thick;
+  const invTop = bottomY - 145;
+  const spravTop = topY;
+
+  doc.setDrawColor(0, 0, 0);
+  doc.setFillColor(255, 255, 255);
+  doc.setLineWidth(S);
+
+  // Нижняя полоса 145 мм (5 ячеек: 25 + 35 + 25 + 25 + 35 мм снизу вверх)
+  doc.rect(8, invTop, 12, 145, 'FD');
+  doc.line(13, invTop, 13, bottomY);
+  doc.line(8, bottomY - 25, 20, bottomY - 25);
+  doc.line(8, bottomY - 60, 20, bottomY - 60);
+  doc.line(8, bottomY - 85, 20, bottomY - 85);
+  doc.line(8, bottomY - 110, 20, bottomY - 110);
+
+  gostText(doc, 'Инв. № подл.', 10.5, bottomY - 12.5, 2.75, { angle: 90, maxWidth: 19.5 });
+  gostText(doc, 'Подп. и дата', 10.5, bottomY - 42.5, 2.85, { angle: 90, maxWidth: 29 });
+  gostText(doc, 'Взам. инв. №', 10.5, bottomY - 72.5, 2.75, { angle: 90, maxWidth: 19.5 });
+  gostText(doc, 'Инв. № дубл.', 10.5, bottomY - 97.5, 2.75, { angle: 90, maxWidth: 19.5 });
+  gostText(doc, 'Подп. и дата', 10.5, bottomY - 127.5, 2.85, { angle: 90, maxWidth: 29 });
+
+  // Верхняя полоса 120 мм (2 ячейки: 60 + 60 мм)
+  if (spravTop + 120 <= invTop - 10) {
+    doc.rect(8, spravTop, 12, 120, 'FD');
+    doc.line(13, spravTop, 13, spravTop + 120);
+    doc.line(8, spravTop + 60, 20, spravTop + 60);
+    gostText(doc, 'Перв. примен.', 10.5, spravTop + 30, 2.9, { angle: 90, maxWidth: 50 });
+    gostText(doc, 'Справ. №', 10.5, spravTop + 90, 2.9, { angle: 90, maxWidth: 50 });
+  }
+}
+
+function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string, drawLeftBoxes = true) {
   const { width: W, height: H, marginLeft, marginTop, marginRight, marginBottom } =
     GOST_DIMENSIONS.A1;
   const S = GOST_STROKES.thick;
@@ -200,29 +233,12 @@ function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string) {
   doc.rect(marginLeft, marginTop, innerW, innerH, 'S');
 
   // Левые боковые графы (Инв. № подл., Перв. примен., Справ. № — подписи и даты пустые!)
-  const invTop = frameBottom - 145;
-  const spravTop = Math.max(marginTop + 25, invTop - 135);
-  doc.setFillColor(255, 255, 255);
-  doc.rect(8, invTop, 12, 145, 'FD');
-  doc.line(13, invTop, 13, frameBottom);
-  doc.line(8, frameBottom - 25, 20, frameBottom - 25);
-  doc.line(8, frameBottom - 60, 20, frameBottom - 60);
-  doc.line(8, frameBottom - 85, 20, frameBottom - 85);
-  doc.line(8, frameBottom - 110, 20, frameBottom - 110);
-
-  gostText(doc, 'Инв. № подл.', 10.5, frameBottom - 12.5, 2.75, { angle: 90, maxWidth: 19.5 });
-  gostText(doc, 'Подп. и дата', 10.5, frameBottom - 42.5, 2.85, { angle: 90, maxWidth: 29 });
-  gostText(doc, 'Взам. инв. №', 10.5, frameBottom - 72.5, 2.75, { angle: 90, maxWidth: 19.5 });
-  gostText(doc, 'Инв. № дубл.', 10.5, frameBottom - 97.5, 2.75, { angle: 90, maxWidth: 19.5 });
-  gostText(doc, 'Подп. и дата', 10.5, frameBottom - 127.5, 2.85, { angle: 90, maxWidth: 29 });
-
-  doc.rect(8, spravTop, 12, 120, 'FD');
-  doc.line(13, spravTop, 13, spravTop + 120);
-  doc.line(8, spravTop + 60, 20, spravTop + 60);
-  gostText(doc, 'Перв. примен.', 10.5, spravTop + 30, 2.9, { angle: 90, maxWidth: 50 });
-  gostText(doc, 'Справ. №', 10.5, spravTop + 90, 2.9, { angle: 90, maxWidth: 50 });
+  if (drawLeftBoxes) {
+    drawLeftMarginBoxes(doc, Math.max(marginTop + 25, frameBottom - 145 - 135), frameBottom);
+  }
 
   // Верхний левый перевёрнутый на 180° штамп
+  doc.setFillColor(255, 255, 255);
   doc.rect(marginLeft, marginTop, 70, 14, 'FD');
   gostText(doc, topLeftDesignation, marginLeft + 35, marginTop + 7, 5.2, { angle: 180, maxWidth: 58 });
 
@@ -876,7 +892,10 @@ function renderSheet2Roller(doc: jsPDF) {
     designation,
   );
 
-  drawGostSheetBase(doc, designation);
+  drawGostSheetBase(doc, designation, false);
+  // Левые боковые графы для обеих левых частей листа (Q1: чертёж детали, Q2: ККС) с просветом 10 мм между ними
+  drawLeftMarginBoxes(doc, split.q1y, split.q1y + split.quadH);
+  drawLeftMarginBoxes(doc, split.q2y, split.q2y + split.quadH);
 
   // Разделение листа на 4 самостоятельные части (2×2) с просветом 10 мм и тонкими осевыми линиями разделения (как на образце КОМПАС-3D)
   doc.setLineWidth(0.22);

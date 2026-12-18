@@ -416,6 +416,41 @@ const CardFooterBar: React.FC<{
   );
 };
 
+const LeftMarginBoxes: React.FC<{ topY: number; bottomY: number }> = ({ topY, bottomY }) => {
+  const S = GOST_STROKES.thick;
+  const invTop = bottomY - 145;
+  const spravTop = topY;
+
+  return (
+    <g>
+      {/* Нижняя полоса 145 мм (5 ячеек: 25 + 35 + 25 + 25 + 35 мм снизу вверх) */}
+      <rect x={8} y={invTop} width={12} height={145} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+      <line x1={13} y1={invTop} x2={13} y2={bottomY} stroke="#000000" strokeWidth={S} />
+      <line x1={8} y1={bottomY - 25} x2={20} y2={bottomY - 25} stroke="#000000" strokeWidth={S} />
+      <line x1={8} y1={bottomY - 60} x2={20} y2={bottomY - 60} stroke="#000000" strokeWidth={S} />
+      <line x1={8} y1={bottomY - 85} x2={20} y2={bottomY - 85} stroke="#000000" strokeWidth={S} />
+      <line x1={8} y1={bottomY - 110} x2={20} y2={bottomY - 110} stroke="#000000" strokeWidth={S} />
+
+      <GostText x={10.5} y={bottomY - 12.5} size={2.75} maxWidth={19.5} rotate={-90}>Инв. № подл.</GostText>
+      <GostText x={10.5} y={bottomY - 42.5} size={2.85} maxWidth={29} rotate={-90}>Подп. и дата</GostText>
+      <GostText x={10.5} y={bottomY - 72.5} size={2.75} maxWidth={19.5} rotate={-90}>Взам. инв. №</GostText>
+      <GostText x={10.5} y={bottomY - 97.5} size={2.75} maxWidth={19.5} rotate={-90}>Инв. № дубл.</GostText>
+      <GostText x={10.5} y={bottomY - 127.5} size={2.85} maxWidth={29} rotate={-90}>Подп. и дата</GostText>
+
+      {/* Верхняя полоса 120 мм (2 ячейки: 60 + 60 мм) */}
+      {spravTop + 120 <= invTop - 10 && (
+        <g>
+          <rect x={8} y={spravTop} width={12} height={120} fill="#ffffff" stroke="#000000" strokeWidth={S} />
+          <line x1={13} y1={spravTop} x2={13} y2={spravTop + 120} stroke="#000000" strokeWidth={S} />
+          <line x1={8} y1={spravTop + 60} x2={20} y2={spravTop + 60} stroke="#000000" strokeWidth={S} />
+          <GostText x={10.5} y={spravTop + 30} size={2.9} maxWidth={50} rotate={-90}>Перв. примен.</GostText>
+          <GostText x={10.5} y={spravTop + 90} size={2.9} maxWidth={50} rotate={-90}>Справ. №</GostText>
+        </g>
+      )}
+    </g>
+  );
+};
+
 export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }) => {
   const { width: sheetW, height: sheetH } = GOST_DIMENSIONS.A1;
   const viewW = sheetW + SHEET_PAPER_BLEED * 2;
@@ -516,10 +551,14 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
         offsetX={SHEET_PAPER_BLEED}
         offsetY={SHEET_PAPER_BLEED}
         topLeftDesignation={designation}
-        showLeftMarginBoxes={true}
+        showLeftMarginBoxes={false}
         showOuterFormatBorder={false}
         showKompasWatermark={true}
       >
+        {/* Левые боковые графы для обеих левых частей листа (Q1: чертёж детали, Q2: ККС) с просветом 10 мм */}
+        <LeftMarginBoxes topY={split.q1y} bottomY={split.q1y + split.quadH} />
+        <LeftMarginBoxes topY={split.q2y} bottomY={split.q2y + split.quadH} />
+
         {/* Разделение листа на 4 самостоятельные части (2×2) с просветом 10 мм и тонкими линиями разделения (как на образце КОМПАС-3D) */}
         <line x1={split.midX} y1={split.frameY} x2={split.midX} y2={split.frameY + split.frameH} stroke="#000000" strokeWidth={0.22} />
         <line x1={split.frameX} y1={split.midY} x2={split.frameX + split.frameW} y2={split.midY} stroke="#000000" strokeWidth={0.22} />
