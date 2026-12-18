@@ -229,6 +229,11 @@ function drawGostSheetBase(doc: jsPDF, topLeftDesignation: string, drawLeftBoxes
   const frameBottom = marginTop + innerH;
 
   doc.setDrawColor(0, 0, 0);
+  // Тонкая внешняя рамка формата по ГОСТ 2.301-68 по периметру всего листа А1 (841 × 594 мм)
+  const outerInset = GOST_STROKES.outerFrame / 2;
+  doc.setLineWidth(GOST_STROKES.outerFrame);
+  doc.rect(outerInset, outerInset, W - GOST_STROKES.outerFrame, H - GOST_STROKES.outerFrame, 'S');
+
   doc.setLineWidth(S);
   doc.rect(marginLeft, marginTop, innerW, innerH, 'S');
 

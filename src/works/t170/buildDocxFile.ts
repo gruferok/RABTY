@@ -1,15 +1,39 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Resvg } from '@resvg/resvg-js';
 import { Packer } from 'docx';
 import { buildT170A1PdfBuffer } from './buildA1Pdf';
 import { buildT170Document } from './generateT170Docx';
+import {
+  buildRollerIllustrationSvg,
+  buildRollerSketchSvg,
+  buildTransmissionNodesSvg,
+} from './t170Diagrams';
 import { buildSimpleGuideDocx, buildSimpleGuideMarkdown } from './simpleGuideDocx';
+
+function renderSvgToPng(svg: string, widthPx: number): Uint8Array {
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: 'width', value: widthPx },
+    background: '#ffffff',
+    font: {
+      loadSystemFonts: true,
+      defaultFontFamily: 'Liberation Sans',
+      sansSerifFamily: 'Liberation Sans',
+      serifFamily: 'Liberation Serif',
+    },
+  });
+  return new Uint8Array(resvg.render().asPng());
+}
 
 async function main() {
   const outDir = path.resolve(process.cwd(), 'public', 'docs');
   fs.mkdirSync(outDir, { recursive: true });
 
-  const mainDoc = buildT170Document();
+  const mainDoc = buildT170Document({
+    transmissionNodesPng: renderSvgToPng(buildTransmissionNodesSvg(), 1720),
+    rollerIllustrationPng: renderSvgToPng(buildRollerIllustrationSvg(), 1640),
+    rollerSketchPng: renderSvgToPng(buildRollerSketchSvg(), 1680),
+  });
   const mainBuffer = await Packer.toBuffer(mainDoc);
   const mainPath = path.join(outDir, 'KR_23.02.04.1370-26_T170_Anikeev_2026.docx');
   fs.writeFileSync(mainPath, mainBuffer);

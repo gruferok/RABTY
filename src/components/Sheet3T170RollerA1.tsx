@@ -552,7 +552,7 @@ export const Sheet3T170RollerA1: React.FC<Sheet3T170RollerA1Props> = ({ svgRef }
         offsetY={SHEET_PAPER_BLEED}
         topLeftDesignation={designation}
         showLeftMarginBoxes={false}
-        showOuterFormatBorder={false}
+        showOuterFormatBorder={true}
         showKompasWatermark={true}
       >
         {/* Левые боковые графы для обеих левых частей листа (Q1: чертёж детали, Q2: ККС) с просветом 10 мм */}

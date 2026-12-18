@@ -66,9 +66,9 @@ export function buildTransmissionNodesSvg(): string {
     <rect x="358" y="150" width="14" height="36" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
     <rect x="390" y="152" width="12" height="32" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
     <rect x="420" y="156" width="14" height="24" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
-    <rect x="358" y="196" width="14" height="28" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
-    <rect x="390" y="198" width="12" height="24" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
-    <text x="383" y="232" text-anchor="middle" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a">50-12-100СП (8F / 4R)</text>
+    <rect x="358" y="192" width="14" height="24" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
+    <rect x="390" y="194" width="12" height="20" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.2" />
+    <text x="383" y="232" text-anchor="middle" font-family="Times New Roman, serif" font-size="10.5" font-weight="700" fill="#0f172a">50-12-100СП (8F / 4R)</text>
     <circle cx="383" cy="78" r="11" fill="#ffffff" stroke="#0f172a" stroke-width="1.3" />
     <text x="383" y="82" text-anchor="middle" font-family="Times New Roman, serif" font-size="12" font-weight="700" fill="#0f172a">3</text>
   </g>
@@ -97,23 +97,23 @@ export function buildTransmissionNodesSvg(): string {
 
   <!-- 5. Бортовые редукторы (левый и правый) 50-19-100 -->
   <g>
-    <rect x="598" y="14" width="104" height="44" rx="3" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.8" />
-    <text x="650" y="40" text-anchor="middle" font-family="Times New Roman, serif" font-size="11.5" font-weight="700" fill="#0f172a">БР лев. 50-19-100</text>
-    <rect x="598" y="278" width="104" height="44" rx="3" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.8" />
-    <text x="650" y="304" text-anchor="middle" font-family="Times New Roman, serif" font-size="11.5" font-weight="700" fill="#0f172a">БР прав. 50-19-100</text>
+    <rect x="594" y="14" width="112" height="44" rx="3" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.8" />
+    <text x="650" y="40" text-anchor="middle" font-family="Times New Roman, serif" font-size="10.2" font-weight="700" fill="#0f172a">БР лев. 50-19-100</text>
+    <rect x="594" y="278" width="112" height="44" rx="3" fill="url(#steelBody)" stroke="#0f172a" stroke-width="1.8" />
+    <text x="650" y="304" text-anchor="middle" font-family="Times New Roman, serif" font-size="10.2" font-weight="700" fill="#0f172a">БР прав. 50-19-100</text>
 
     <!-- Sprockets & Track drive -->
-    <rect x="702" y="20" width="28" height="32" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" />
-    <rect x="702" y="284" width="28" height="32" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" />
-    <text x="738" y="39" text-anchor="start" font-family="Times New Roman, serif" font-size="11" fill="#334155">К левой гусенице</text>
-    <text x="738" y="303" text-anchor="start" font-family="Times New Roman, serif" font-size="11" fill="#334155">К правой гусенице</text>
+    <rect x="706" y="20" width="26" height="32" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" />
+    <rect x="706" y="284" width="26" height="32" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" />
+    <text x="740" y="39" text-anchor="start" font-family="Times New Roman, serif" font-size="10.5" fill="#334155">К левой гусенице</text>
+    <text x="740" y="303" text-anchor="start" font-family="Times New Roman, serif" font-size="10.5" fill="#334155">К правой гусенице</text>
 
-    <circle cx="720" cy="78" r="11" fill="#ffffff" stroke="#0f172a" stroke-width="1.3" />
-    <text x="720" y="82" text-anchor="middle" font-family="Times New Roman, serif" font-size="12" font-weight="700" fill="#0f172a">5</text>
+    <circle cx="722" cy="78" r="11" fill="#ffffff" stroke="#0f172a" stroke-width="1.3" />
+    <text x="722" y="82" text-anchor="middle" font-family="Times New Roman, serif" font-size="12" font-weight="700" fill="#0f172a">5</text>
   </g>
 
   <!-- Legend footer inside SVG -->
-  <text x="32" y="344" font-family="Times New Roman, serif" font-size="11.5" fill="#0f172a">
+  <text x="430" y="344" text-anchor="middle" font-family="Times New Roman, serif" font-size="10.0" fill="#0f172a">
     1 — главная муфта сцепления (16 %); 2 — карданная передача (6 %); 3 — коробка передач (34 %); 4 — задний мост и фрикционы (24 %); 5 — бортовые редукторы (20 %).
   </text>
 </svg>`;
@@ -439,8 +439,7 @@ export function buildRollerSketchSvg(): string {
   <line x1="${xR - halfStep * 0.25}" y1="${cy + rBore}" x2="${xR - halfStep * 0.25}" y2="${cy + rFlange - 24}" stroke="#475569" stroke-width="1.0" />
 
   <!-- Hardened tread band highlight -->
-  <line x1="${xGL}" y1="${cy - rTread}" x2="${xGR}" y2="${cy - rTread}" stroke="#dc2626" stroke-width="2.4" />
-  <text x="${cx}" y="${cy - rTread - 7}" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#dc2626">Наплавка + закалка ТВЧ 45...52 HRC</text>
+  <line x1="${xGL}" y1="${cy - rTread}" x2="${xGR}" y2="${cy - rTread}" stroke="#dc2626" stroke-width="2.6" />
 
   <!-- DIMENSIONS -->
   <line x1="${xGL}" y1="${cy - rTread}" x2="${xL - 36}" y2="${cy - rTread}" stroke="#0f172a" stroke-width="0.9" />
@@ -456,7 +455,8 @@ export function buildRollerSketchSvg(): string {
   <line x1="${xGL}" y1="${cy + rTread}" x2="${xGL}" y2="${cy + rFlange + 26}" stroke="#0f172a" stroke-width="0.9" />
   <line x1="${xGR}" y1="${cy + rTread}" x2="${xGR}" y2="${cy + rFlange + 26}" stroke="#0f172a" stroke-width="0.9" />
   <line x1="${xGL}" y1="${cy + rFlange + 20}" x2="${xGR}" y2="${cy + rFlange + 20}" stroke="#0f172a" stroke-width="1.0" marker-start="url(#arrR)" marker-end="url(#arrR)" />
-  <text x="${cx}" y="${cy + rFlange + 16}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#0f172a">98+0,87</text>
+  <rect x="${cx - 26}" y="${cy + rFlange + 4}" width="52" height="14" fill="#ffffff" />
+  <text x="${cx}" y="${cy + rFlange + 15}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#0f172a">98+0,87</text>
 
   <line x1="${xL}" y1="${cy + rFlange}" x2="${xL}" y2="${cy + rFlange + 52}" stroke="#0f172a" stroke-width="0.9" />
   <line x1="${xR}" y1="${cy + rFlange}" x2="${xR}" y2="${cy + rFlange + 52}" stroke="#0f172a" stroke-width="0.9" />
@@ -465,12 +465,12 @@ export function buildRollerSketchSvg(): string {
 
   <!-- Defect callouts 1..5 -->
   <circle cx="${cx + 28}" cy="${cy - rTread}" r="3" fill="#0f172a" />
-  <polyline points="${cx + 28},${cy - rTread} ${cx + 55},${cy - rFlange - 26} ${cx + 150},${cy - rFlange - 26}" fill="none" stroke="#0f172a" stroke-width="1.0" />
-  <text x="${cx + 60}" y="${cy - rFlange - 30}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 1: Износ обода (Ra 3,2)</text>
+  <polyline points="${cx + 28},${cy - rTread} ${xR + 18},${cy - rFlange - 36} ${xR + 190},${cy - rFlange - 36}" fill="none" stroke="#0f172a" stroke-width="1.0" />
+  <text x="${xR + 22}" y="${cy - rFlange - 40}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 1: Износ обода (Ra 3,2)</text>
 
   <circle cx="${xGL}" cy="${cy - rTread - 14}" r="3" fill="#0f172a" />
-  <polyline points="${xGL},${cy - rTread - 14} ${xL - 10},${cy - rFlange - 26} ${xL - 165},${cy - rFlange - 26}" fill="none" stroke="#0f172a" stroke-width="1.0" />
-  <text x="${xL - 163}" y="${cy - rFlange - 30}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 2: Износ реборд</text>
+  <polyline points="${xGL},${cy - rTread - 14} ${xL - 18},${cy - rFlange - 36} ${xL - 165},${cy - rFlange - 36}" fill="none" stroke="#0f172a" stroke-width="1.0" />
+  <text x="${xL - 163}" y="${cy - rFlange - 40}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 2: Износ реборд</text>
 
   <circle cx="${xR - 25}" cy="${cy - rBore}" r="3" fill="#0f172a" />
   <polyline points="${xR - 25},${cy - rBore} ${xR + 40},${cy - rBore - 48} ${xR + 215},${cy - rBore - 48}" fill="none" stroke="#0f172a" stroke-width="1.0" />
@@ -481,7 +481,11 @@ export function buildRollerSketchSvg(): string {
   <text x="${xL - 192}" y="${cy - rBore - 52}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 4: Резьба М12-6H (8 отв.)</text>
 
   <circle cx="${xR - 4}" cy="${cy - rBore - 4}" r="3" fill="#0f172a" />
-  <polyline points="${xR - 4},${cy - rBore - 4} ${xR + 40},${cy + rBore + 34} ${xR + 205},${cy + rBore + 34}" fill="none" stroke="#0f172a" stroke-width="1.0" />
-  <text x="${xR + 44}" y="${cy + rBore + 30}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 5: Фаска уплотнения</text>
+  <polyline points="${xR - 4},${cy - rBore - 4} ${xR + 44},${cy - rBore - 14} ${xR + 195},${cy - rBore - 14}" fill="none" stroke="#0f172a" stroke-width="1.0" />
+  <text x="${xR + 48}" y="${cy - rBore - 18}" font-family="Arial, sans-serif" font-size="10.5" fill="#0f172a">Деф. 5: Фаска уплотнения</text>
+
+  <!-- Hardened tread badge drawn last so leader corners stay cleanly masked -->
+  <rect x="${cx - 102}" y="${cy - rFlange - 22}" width="204" height="16" rx="2" fill="#ffffff" stroke="#dc2626" stroke-width="0.7" />
+  <text x="${cx}" y="${cy - rFlange - 10.5}" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="600" fill="#dc2626">Наплавка + закалка ТВЧ 45...52 HRC</text>
 </svg>`;
 }
