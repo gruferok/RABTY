@@ -85,7 +85,7 @@ function setFontStyle(doc: jsPDF, style: FontStyle, sizePt: number) {
   doc.setFontSize(sizePt);
 }
 
-function drawForm2aFrame(doc: jsPDF, pageNum: number) {
+function drawForm2aFrame(doc: jsPDF, pageNum: number, opts?: { hidePageNum?: boolean }) {
   doc.setDrawColor(0, 0, 0);
   doc.setTextColor(0, 0, 0);
 
@@ -133,11 +133,13 @@ function drawForm2aFrame(doc: jsPDF, pageNum: number) {
     baseline: 'middle',
   });
 
-  // Графа «Лист» и номер страницы
+  // Графа «Лист» и номер страницы (на странице «Содержание» номер листа остаётся пустым)
   setFontStyle(doc, 'italic', 8.5);
   doc.text('Лист', 200, STAMP_TOP + 3.6, { align: 'center', baseline: 'middle' });
-  setFontStyle(doc, 'italic', 11);
-  doc.text(String(pageNum), 200, STAMP_TOP + 11.1, { align: 'center', baseline: 'middle' });
+  if (!opts?.hidePageNum) {
+    setFontStyle(doc, 'italic', 11);
+    doc.text(String(pageNum), 200, STAMP_TOP + 11.1, { align: 'center', baseline: 'middle' });
+  }
 }
 
 function drawDoubleBorderTitlePage(doc: jsPDF) {
@@ -157,6 +159,7 @@ function drawUnderlinedSegment(
   maxWidth: number,
   sizePt: number,
   lineH: number,
+  opts?: { fullWidth?: boolean; extraBlankLines?: number },
 ): number {
   setFontStyle(doc, 'normal', sizePt);
   const labelW = label ? doc.getTextWidth(label) : 0;
@@ -186,12 +189,18 @@ function drawUnderlinedSegment(
   lines.forEach((line, idx) => {
     const lx = idx === 0 ? x + labelW : x;
     const ly = y + idx * lineH;
-    const lw = doc.getTextWidth(line);
+    const lineEnd = opts?.fullWidth ? x + maxWidth : lx + doc.getTextWidth(line);
     doc.text(line, lx, ly, { baseline: 'alphabetic' });
-    doc.line(lx, ly + 0.85, lx + lw, ly + 0.85);
+    doc.line(lx, ly + 0.9, lineEnd, ly + 0.9);
   });
 
-  return y + lines.length * lineH;
+  const extra = opts?.extraBlankLines ?? 0;
+  for (let i = 0; i < extra; i++) {
+    const ly = y + (lines.length + i) * lineH;
+    doc.line(x, ly + 0.9, x + maxWidth, ly + 0.9);
+  }
+
+  return y + (lines.length + extra) * lineH;
 }
 
 class ReportBuilder {
@@ -213,7 +222,7 @@ class ReportBuilder {
     this.doc.setDrawColor(0, 0, 0);
   }
 
-  newPage(framed: boolean) {
+  newPage(framed: boolean, opts?: { hidePageNum?: boolean }) {
     if (this.pageNum > 0) {
       this.doc.addPage([PAGE_W, PAGE_H], 'portrait');
     }
@@ -222,7 +231,7 @@ class ReportBuilder {
     this.doc.setTextColor(0, 0, 0);
     this.doc.setDrawColor(0, 0, 0);
     if (framed) {
-      drawForm2aFrame(this.doc, this.pageNum);
+      drawForm2aFrame(this.doc, this.pageNum, opts);
     }
     this.y = TEXT_TOP;
   }
@@ -249,7 +258,10 @@ class ReportBuilder {
     const lines = this.doc.splitTextToSize(`${num} ${title}`, TEXT_W) as string[];
     const lh = 6.2;
     for (const line of lines) {
-      this.doc.text(line, TEXT_X, this.y + 3.5, { baseline: 'alphabetic' });
+      this.doc.text(line, TEXT_X + TEXT_W / 2, this.y + 3.5, {
+        align: 'center',
+        baseline: 'alphabetic',
+      });
       this.y += lh;
     }
     this.y += 2.8;
@@ -676,69 +688,84 @@ export function buildT170ReportPdfBuffer(images: T170ReportPdfImages): Buffer {
   const totalRouteT0 = ROLLER_ROUTE.reduce((s, op) => s + op.tMainMin, 0);
   const totalRouteTk = ROLLER_ROUTE.reduce((s, op) => s + op.tPieceCalcMin, 0);
 
-  // ==================== СТРАНИЦА 1 — ТИТУЛЬНЫЙ ЛИСТ ====================
+  // ==================== СТРАНИЦА 1 — ТИТУЛЬНЫЙ ЛИСТ (1 в 1 по образцу IMG_20261218_0001) ====================
   b.newPage(false);
   drawDoubleBorderTitlePage(doc);
 
   setFontStyle(doc, 'normal', 13);
-  doc.text(T170_PROJECT.ministry, PAGE_W / 2, 32, { align: 'center', baseline: 'alphabetic' });
+  doc.text(T170_PROJECT.ministry, PAGE_W / 2, 26, { align: 'center', baseline: 'alphabetic' });
   setFontStyle(doc, 'bold', 13);
-  const instLines = doc.splitTextToSize(T170_PROJECT.institutionFull, 165) as string[];
+  const instLines = doc.splitTextToSize(T170_PROJECT.institutionFull, 170) as string[];
   instLines.forEach((ln, idx) =>
-    doc.text(ln, PAGE_W / 2, 41 + idx * 6.2, { align: 'center', baseline: 'alphabetic' }),
+    doc.text(ln, PAGE_W / 2, 36 + idx * 6.2, { align: 'center', baseline: 'alphabetic' }),
   );
 
-  setFontStyle(doc, 'bold', 22);
-  doc.text('ПОЯСНИТЕЛЬНАЯ', PAGE_W / 2, 92, { align: 'center', baseline: 'alphabetic' });
-  doc.text('ЗАПИСКА', PAGE_W / 2, 102, { align: 'center', baseline: 'alphabetic' });
+  setFontStyle(doc, 'bold', 24);
+  doc.text('ПОЯСНИТЕЛЬНАЯ', PAGE_W / 2, 85, { align: 'center', baseline: 'alphabetic' });
+  doc.text('ЗАПИСКА', PAGE_W / 2, 96, { align: 'center', baseline: 'alphabetic' });
 
-  let ty = 132;
+  let ty = 120;
   ty = drawUnderlinedSegment(
     doc,
     'к курсовой работе по:  ',
     T170_PROJECT.disciplineSampleStyle,
-    24,
+    20,
     ty,
-    162,
-    13,
-    7.2,
+    170,
+    12.5,
+    10.5,
+    { fullWidth: true },
   );
-  ty += 4;
-  ty = drawUnderlinedSegment(doc, 'на тему:  ', `${T170_PROJECT.topic}.`, 24, ty, 162, 13, 7.2);
-  ty += 5;
-  setFontStyle(doc, 'normal', 13);
+  ty += 7;
+  ty = drawUnderlinedSegment(doc, 'на тему:  ', `${T170_PROJECT.topic}.`, 20, ty, 170, 12.5, 10.5, {
+    fullWidth: true,
+    extraBlankLines: 2,
+  });
+  ty += 1.5;
+  setFontStyle(doc, 'normal', 12.5);
   doc.text(
     `студента специальности "${T170_PROJECT.specialtyCode}"       группы ${T170_PROJECT.group}`,
-    24,
+    20,
     ty,
     { baseline: 'alphabetic' },
   );
 
-  const sx = 92;
-  setFontStyle(doc, 'normal', 13);
-  doc.text(`Выполнил        ________________  ( ${T170_PROJECT.studentShort} )`, sx, 198, {
-    baseline: 'alphabetic',
-  });
-  doc.text(`Консультант     ________________  ( ${T170_PROJECT.reviewerShort} )`, sx, 209, {
-    baseline: 'alphabetic',
-  });
-  doc.text(`Проверил         ________________  ( ${T170_PROJECT.reviewerShort} )`, sx, 220, {
-    baseline: 'alphabetic',
-  });
+  // 3 строки подписей строго по образцу (равная ширина линий и скобок, сокращённые ФИО)
+  const drawSampleSigRow = (role: string, name: string, yRow: number) => {
+    const colRoleX = 48;
+    const lineStartX = 79;
+    const lineEndX = 117;
+    const bracketLeftX = 121;
+    const bracketRightX = 161;
+    const nameCenterX = (bracketLeftX + bracketRightX) / 2;
+    doc.setLineWidth(0.22);
+    setFontStyle(doc, 'normal', 12);
+    doc.text(role, colRoleX, yRow, { baseline: 'alphabetic' });
+    doc.line(lineStartX, yRow + 0.9, lineEndX, yRow + 0.9);
+    doc.text('(', bracketLeftX, yRow, { baseline: 'alphabetic' });
+    doc.text(name, nameCenterX, yRow, { align: 'center', baseline: 'alphabetic' });
+    doc.text(')', bracketRightX, yRow, { align: 'right', baseline: 'alphabetic' });
+    doc.line(bracketLeftX, yRow + 0.9, bracketRightX, yRow + 0.9);
+  };
 
-  setFontStyle(doc, 'bold', 14);
-  doc.text(T170_PROJECT.year, PAGE_W / 2, 272, { align: 'center', baseline: 'alphabetic' });
+  const sigBaseY = ty + 23;
+  drawSampleSigRow('Выполнил', T170_PROJECT.studentShort, sigBaseY);
+  drawSampleSigRow('Консультант', T170_PROJECT.reviewerShort, sigBaseY + 11.5);
+  drawSampleSigRow('Проверил', T170_PROJECT.reviewerShort, sigBaseY + 23);
+
+  setFontStyle(doc, 'bold', 13);
+  doc.text(T170_PROJECT.year, PAGE_W / 2, 267, { align: 'center', baseline: 'alphabetic' });
 
   // ==================== СТРАНИЦА 2 — ЗАДАНИЕ ====================
   b.newPage(false);
   setFontStyle(doc, 'bold', 13);
-  doc.text(T170_PROJECT.institutionTitleCase, PAGE_W / 2, 24, {
+  doc.text(T170_PROJECT.institutionTitleCase, PAGE_W / 2, 22, {
     align: 'center',
     baseline: 'alphabetic',
   });
-  doc.text('ЗАДАНИЕ', PAGE_W / 2, 33, { align: 'center', baseline: 'alphabetic' });
+  doc.text('ЗАДАНИЕ', PAGE_W / 2, 30, { align: 'center', baseline: 'alphabetic' });
 
-  let ay = 44;
+  let ay = 40;
   ay = drawUnderlinedSegment(
     doc,
     'Для курсового проектирования ',
@@ -747,77 +774,108 @@ export function buildT170ReportPdfBuffer(images: T170ReportPdfImages): Buffer {
     ay,
     175,
     11.5,
-    6.0,
+    5.8,
+    { fullWidth: true },
   );
   ay += 2;
   setFontStyle(doc, 'normal', 11.5);
   doc.text(`студента ____4____ курса _______${T170_PROJECT.group}_______ группы`, 20, ay, {
     baseline: 'alphabetic',
   });
-  ay += 9;
-  setFontStyle(doc, 'normal', 13);
-  const stuW = doc.getTextWidth(T170_PROJECT.studentDative);
+  ay += 8.5;
+  setFontStyle(doc, 'normal', 12.5);
   doc.text(T170_PROJECT.studentDative, PAGE_W / 2, ay, { align: 'center', baseline: 'alphabetic' });
   doc.setLineWidth(0.25);
-  doc.line(PAGE_W / 2 - stuW / 2 - 12, ay + 0.9, PAGE_W / 2 + stuW / 2 + 12, ay + 0.9);
-  setFontStyle(doc, 'normal', 9);
-  doc.text('(фамилия, имя, отчество)', PAGE_W / 2, ay + 4.4, {
+  doc.line(20, ay + 0.9, 195, ay + 0.9);
+  setFontStyle(doc, 'normal', 8.5);
+  doc.text('(фамилия, имя, отчество)', PAGE_W / 2, ay + 4.2, {
     align: 'center',
     baseline: 'alphabetic',
   });
-  ay += 12;
+  ay += 10.5;
 
-  ay = drawUnderlinedSegment(doc, 'Тема проекта ', T170_PROJECT.topic, 20, ay, 175, 11.5, 6.2);
-  ay += 4;
+  ay = drawUnderlinedSegment(doc, 'Тема проекта ', T170_PROJECT.topic, 20, ay, 175, 11.5, 5.9, {
+    fullWidth: true,
+    extraBlankLines: 1,
+  });
+  ay += 3;
   setFontStyle(doc, 'bold', 11.5);
   doc.text('Данные по проекту', PAGE_W / 2, ay, { align: 'center', baseline: 'alphabetic' });
-  ay += 6;
+  ay += 5.5;
 
-  const drawAssignLines = (lines: string[]) => {
-    setFontStyle(doc, 'normal', 11);
+  const drawAssignLines = (lines: string[], emptyRows = 0) => {
+    setFontStyle(doc, 'normal', 10.5);
     doc.setLineWidth(0.22);
     for (const raw of lines) {
       const wrapped = doc.splitTextToSize(raw, 172) as string[];
       for (const wl of wrapped) {
         doc.text(wl, 21, ay, { baseline: 'alphabetic' });
-        doc.line(20, ay + 1.5, 195, ay + 1.5);
-        ay += 6.6;
+        doc.line(20, ay + 1.4, 195, ay + 1.4);
+        ay += 6.1;
       }
+    }
+    for (let i = 0; i < emptyRows; i++) {
+      doc.line(20, ay + 1.4, 195, ay + 1.4);
+      ay += 6.1;
     }
   };
 
-  drawAssignLines([
-    'Курсовой проект должен быть выполнен в следующем объеме:',
-    '1  Пояснительная записка – 23 листа машинописного текста',
-    '2  Графическая часть – 2 листа А1',
-    `3  Годовая производственная программа – ${T170_PROJECT.annualProgram} комплектов; удельная трудоёмкость – ${T170_PROJECT.unitLabor} чел.-ч; деталь – опорный каток гусеничного движителя (${T170_PROJECT.partNumber}).`,
-    'Состав пояснительной записки:',
-    '1. Пояснительная записка и расчетная часть проекта. Организационная часть. Краткое описание узла и его основных неисправностей. Определение трудоемкости ремонта. Состав участка. Расчёт годовых фондов времени рабочих и оборудования.',
-    'Расчёт общей площади участка. Техника безопасности, противопожарные мероприятия и охрана окружающей среды.',
-    '2. Технологическая часть. Разработка технологического процесса ремонта детали.',
-  ]);
+  drawAssignLines(
+    [
+      'Курсовой проект должен быть выполнен в следующем объеме:',
+      '1  Пояснительная записка – 23 листа машинописного текста',
+      '2  Графическая часть – 2 листа А1',
+      `3  Годовая производственная программа – ${T170_PROJECT.annualProgram} комплектов; удельная трудоёмкость – ${T170_PROJECT.unitLabor} чел.-ч; деталь – опорный каток гусеничного движителя (${T170_PROJECT.partNumber}).`,
+      'Состав пояснительной записки:',
+      '1. Пояснительная записка и расчетная часть проекта. Организационная часть. Краткое описание узла и его основных неисправностей. Определение трудоемкости ремонта. Состав участка. Расчёт годовых фондов времени рабочих и оборудования.',
+      'Расчёт общей площади участка. Техника безопасности, противопожарные мероприятия и охрана окружающей среды.',
+      '2. Технологическая часть. Разработка технологического процесса ремонта детали.',
+    ],
+    3,
+  );
 
-  ay += 5;
+  ay += 4;
   setFontStyle(doc, 'bold', 11.5);
   doc.text('1. Графическая часть проекта', 20, ay, { baseline: 'alphabetic' });
-  ay += 7;
-  drawAssignLines([
-    '1. Лист № 1  А1 – План участка с расстановкой оборудования и экспликацией.',
-    `2. Лист № 2  А1 – Ремонтный чертёж детали. Разработка маршрута восстановления – ${T170_PROJECT.partName.toLowerCase()} ${T170_PROJECT.partNumber}.`,
-  ]);
+  ay += 6.5;
+  drawAssignLines(
+    [
+      '1. Лист № 1  А1 – План участка с расстановкой оборудования и экспликацией.',
+      `2. Лист № 2  А1 – Ремонтный чертёж детали. Разработка маршрута восстановления – ${T170_PROJECT.partName.toLowerCase()} ${T170_PROJECT.partNumber}.`,
+    ],
+    2,
+  );
 
-  ay = Math.max(ay + 18, 250);
-  setFontStyle(doc, 'normal', 11);
-  doc.text(`Дата выдачи     ${T170_PROJECT.issueDate}`, 20, ay, { baseline: 'alphabetic' });
-  doc.text('Преподаватель-руководитель', 195, ay, { align: 'right', baseline: 'alphabetic' });
-  doc.text(`Срок окончания  ${T170_PROJECT.dueDate}`, 20, ay + 8, { baseline: 'alphabetic' });
-  doc.text(`проекта  _____________  ${T170_PROJECT.reviewerAssignment}`, 195, ay + 8, {
+  ay = Math.max(ay + 14, 232);
+  setFontStyle(doc, 'normal', 11.5);
+  doc.setLineWidth(0.22);
+
+  // Левая колонка: Дата выдачи / Срок окончания — строго по образцу (только год)
+  const dateLabelX = 20;
+  const dateLineStartX = 56;
+  const dateLineEndX = 104;
+  doc.text('Дата выдачи', dateLabelX, ay, { baseline: 'alphabetic' });
+  doc.text(T170_PROJECT.issueDate, dateLineStartX + 3, ay, { baseline: 'alphabetic' });
+  doc.line(dateLineStartX, ay + 1.0, dateLineEndX, ay + 1.0);
+
+  doc.text('Срок окончания', dateLabelX, ay + 7.5, { baseline: 'alphabetic' });
+  doc.text(T170_PROJECT.dueDate, dateLineStartX + 3, ay + 7.5, { baseline: 'alphabetic' });
+  doc.line(dateLineStartX, ay + 8.5, dateLineEndX, ay + 8.5);
+
+  // Правая колонка: Преподаватель-руководитель проекта _______ Миняев Г.С. (строго по образцу)
+  const revLabelX = 122;
+  const revLineStartX = 139;
+  const revLineEndX = 195;
+  doc.text('Преподаватель-руководитель', revLabelX, ay, { baseline: 'alphabetic' });
+  doc.text('проекта', revLabelX, ay + 7.5, { baseline: 'alphabetic' });
+  doc.line(revLineStartX, ay + 8.5, revLineEndX, ay + 8.5);
+  doc.text(T170_PROJECT.reviewerAssignment, revLineEndX - 3, ay + 7.5, {
     align: 'right',
     baseline: 'alphabetic',
   });
 
-  // ==================== СТРАНИЦА 3 — СОДЕРЖАНИЕ ====================
-  b.newPage(true);
+  // ==================== СТРАНИЦА 3 — СОДЕРЖАНИЕ (без номера листа в рамке) ====================
+  b.newPage(true, { hidePageNum: true });
   const tocPageIndex = b.pageNum;
   // Заполним содержание после рендера всех разделов с 100% точными номерами страниц!
 
@@ -1547,7 +1605,7 @@ export function buildT170ReportPdfBuffer(images: T170ReportPdfImages): Buffer {
     });
   });
 
-  // ==================== ЗАПОЛНЯЕМ СТРАНИЦУ 3 — СОДЕРЖАНИЕ (с реальными номерами страниц!) ====================
+  // ==================== ЗАПОЛНЯЕМ СТРАНИЦУ 3 — СОДЕРЖАНИЕ (выравнивание по левому краю, без номеров страниц) ====================
   doc.setPage(tocPageIndex);
   let yToc = TEXT_TOP;
   setFontStyle(doc, 'bold', 14);
@@ -1555,34 +1613,17 @@ export function buildT170ReportPdfBuffer(images: T170ReportPdfImages): Buffer {
     align: 'center',
     baseline: 'alphabetic',
   });
-  yToc += 13;
+  yToc += 14;
 
   for (const item of b.tocRefs) {
-    setFontStyle(doc, item.bold ? 'bold' : 'normal', 11);
-    const lines = doc.splitTextToSize(item.title, TEXT_W - 16) as string[];
-    const lh = 5.4;
+    setFontStyle(doc, item.bold ? 'bold' : 'normal', item.bold ? 11.5 : 11);
+    const lines = doc.splitTextToSize(item.title, TEXT_W - 2) as string[];
+    const lh = item.bold ? 5.6 : 5.2;
     lines.forEach((ln, idx) => {
       const ly = yToc + idx * lh;
-      doc.text(ln, TEXT_X, ly, { baseline: 'alphabetic' });
-      if (idx === lines.length - 1) {
-        const titleW = doc.getTextWidth(ln);
-        const pageStr = String(item.page);
-        const pageW = doc.getTextWidth(pageStr);
-        doc.text(pageStr, TEXT_X + TEXT_W, ly, { align: 'right', baseline: 'alphabetic' });
-        // Точки-заполнители между названием и номером страницы
-        const dotStart = TEXT_X + titleW + 1.5;
-        const dotEnd = TEXT_X + TEXT_W - pageW - 1.5;
-        if (dotEnd > dotStart + 2) {
-          setFontStyle(doc, 'normal', 10);
-          let dx = dotStart;
-          while (dx < dotEnd) {
-            doc.text('.', dx, ly, { baseline: 'alphabetic' });
-            dx += 1.6;
-          }
-        }
-      }
+      doc.text(ln, TEXT_X, ly, { align: 'left', baseline: 'alphabetic' });
     });
-    yToc += lines.length * lh + 1.8;
+    yToc += lines.length * lh + (item.bold ? 2.6 : 1.7);
   }
 
   return Buffer.from(doc.output('arraybuffer'));

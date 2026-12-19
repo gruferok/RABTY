@@ -50,28 +50,28 @@ const CHAPTERS: Array<{ id: ChapterId; label: string }> = [
   { id: 'guide', label: 'Простыми словами (с примерами)' },
 ];
 
-const TOC_ENTRIES: Array<{ label: string; page: string; bold?: boolean }> = [
-  { label: 'ВВЕДЕНИЕ', page: '4', bold: true },
-  { label: '1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', page: '5', bold: true },
-  { label: '1.1 Характеристика объекта ремонта и анализ конструкции узлов трансмиссии', page: '5' },
-  { label: '1.2 Расчёт годовой трудоёмкости и распределение работ по видам', page: '6' },
-  { label: '1.3 Режим работы участка и расчёт фондов времени', page: '7' },
-  { label: '1.4 Расчёт численности работающих на участке', page: '8' },
-  { label: '1.5 Расчёт и подбор основного технологического оборудования', page: '9' },
-  { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', page: '11', bold: true },
-  { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии', page: '11' },
-  { label: '2.2 Расчёт площади участка и обоснование строительных параметров', page: '12' },
-  { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', page: '13', bold: true },
-  { label: '3.1 Назначение, условия работы и характеристика детали', page: '13' },
-  { label: '3.2 Анализ основных дефектов и выбор способов восстановления', page: '15' },
-  { label: '3.3 Маршрутный технологический процесс восстановления', page: '16' },
-  { label: '3.4 Расчёт режимов наплавки, резания и норм времени', page: '17' },
-  { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', page: '19', bold: true },
-  { label: '4.1 Требования безопасности при выполнении ремонтных работ', page: '19' },
-  { label: '4.2 Расчёт искусственного освещения и вентиляции участка', page: '20' },
-  { label: '4.3 Пожарная безопасность и охрана окружающей среды', page: '21' },
-  { label: 'ЗАКЛЮЧЕНИЕ', page: '22', bold: true },
-  { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', page: '23', bold: true },
+const TOC_ENTRIES: Array<{ label: string; bold?: boolean }> = [
+  { label: 'ВВЕДЕНИЕ', bold: true },
+  { label: '1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', bold: true },
+  { label: '1.1 Характеристика объекта ремонта и анализ конструкции узлов трансмиссии' },
+  { label: '1.2 Расчёт годовой трудоёмкости и распределение работ по видам' },
+  { label: '1.3 Режим работы участка и расчёт фондов времени' },
+  { label: '1.4 Расчёт численности работающих на участке' },
+  { label: '1.5 Расчёт и подбор основного технологического оборудования' },
+  { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', bold: true },
+  { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии' },
+  { label: '2.2 Расчёт площади участка и обоснование строительных параметров' },
+  { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', bold: true },
+  { label: '3.1 Назначение, условия работы и характеристика детали' },
+  { label: '3.2 Анализ основных дефектов и выбор способов восстановления' },
+  { label: '3.3 Маршрутный технологический процесс восстановления' },
+  { label: '3.4 Расчёт режимов наплавки, резания и норм времени' },
+  { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', bold: true },
+  { label: '4.1 Требования безопасности при выполнении ремонтных работ' },
+  { label: '4.2 Расчёт искусственного освещения и вентиляции участка' },
+  { label: '4.3 Пожарная безопасность и охрана окружающей среды' },
+  { label: 'ЗАКЛЮЧЕНИЕ', bold: true },
+  { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', bold: true },
 ];
 
 const Form2aStampPreview: React.FC<{ pageLabel: string }> = ({ pageLabel }) => (
@@ -299,28 +299,41 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 <p className="text-2xl font-bold tracking-wide">ЗАПИСКА</p>
               </div>
 
-              <div className="space-y-3 text-left">
-                <p>
+              <div className="space-y-4 text-left">
+                <p className="leading-[2.1]">
                   к курсовой работе по:{' '}
-                  <span className="underline">{T170_PROJECT.disciplineSampleStyle}</span>
+                  <span className="underline underline-offset-4">{T170_PROJECT.disciplineSampleStyle}</span>
                 </p>
-                <p>
-                  на тему:{' '}
-                  <span className="underline">{T170_PROJECT.topic}.</span>
-                </p>
-                <p>
+                <div>
+                  <p className="leading-[2.1]">
+                    на тему:{' '}
+                    <span className="underline underline-offset-4">{T170_PROJECT.topic}.</span>
+                  </p>
+                  <div className="border-b border-black h-7" />
+                  <div className="border-b border-black h-7" />
+                </div>
+                <p className="text-left pt-1">
                   студента специальности &quot;{T170_PROJECT.specialtyCode}&quot;{' '}
                   <span className="ml-6">группы {T170_PROJECT.group}</span>
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-10">
-                <div />
-                <div className="space-y-3 text-[15px]">
-                  <p>Выполнил _________________ ( {T170_PROJECT.studentShort} )</p>
-                  <p>Консультант _________________ ( {T170_PROJECT.reviewerShort} )</p>
-                  <p>Проверил _________________ ( {T170_PROJECT.reviewerShort} )</p>
-                </div>
+              <div className="mt-12 space-y-3 max-w-md mx-auto w-full text-[15px]">
+                {[
+                  { role: 'Выполнил', name: T170_PROJECT.studentShort },
+                  { role: 'Консультант', name: T170_PROJECT.reviewerShort },
+                  { role: 'Проверил', name: T170_PROJECT.reviewerShort },
+                ].map((sig) => (
+                  <div key={sig.role} className="grid grid-cols-[110px_140px_140px] items-center gap-2">
+                    <span className="text-left">{sig.role}</span>
+                    <div className="border-b border-black h-4" />
+                    <div className="border-b border-black flex items-center justify-between px-1">
+                      <span>(</span>
+                      <span>{sig.name}</span>
+                      <span>)</span>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <div className="text-center font-bold mt-14">{T170_PROJECT.year}</div>
@@ -341,7 +354,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 Для курсового проектирования{' '}
                 <span className="underline">{T170_PROJECT.discipline}</span>
               </p>
-              <p>
+              <p className="text-center">
                 студента <span className="underline">&nbsp;&nbsp;&nbsp;4&nbsp;&nbsp;&nbsp;</span> курса{' '}
                 <span className="underline">&nbsp;&nbsp;&nbsp;{T170_PROJECT.group}&nbsp;&nbsp;&nbsp;</span> группы
               </p>
@@ -349,9 +362,10 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 <p className="underline text-base">{T170_PROJECT.studentDative}</p>
                 <p className="text-[11px] text-slate-600">(фамилия, имя, отчество)</p>
               </div>
-              <p>
-                Тема проекта <span className="underline">{T170_PROJECT.topic}</span>
-              </p>
+              <div className="divide-y divide-black border-b border-black">
+                <div className="py-1">Тема проекта: {T170_PROJECT.topic}</div>
+                <div className="h-6" />
+              </div>
             </div>
 
             <p className="text-center font-bold mt-4 mb-2">Данные по проекту</p>
@@ -372,6 +386,9 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 площади участка. Техника безопасности, противопожарные мероприятия и охрана окружающей среды.
               </div>
               <div className="py-1">2. Технологическая часть. Разработка технологического процесса ремонта детали.</div>
+              <div className="h-6" />
+              <div className="h-6" />
+              <div className="h-6" />
             </div>
 
             <p className="font-bold mt-4 mb-1">1. Графическая часть проекта</p>
@@ -381,23 +398,28 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
                 2. Лист № 2&nbsp;&nbsp;А1 – Ремонтный чертёж детали. Разработка маршрута восстановления –{' '}
                 {T170_PROJECT.partName.toLowerCase()} {T170_PROJECT.partNumber}.
               </div>
+              <div className="h-6" />
+              <div className="h-6" />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 text-[13px]">
-              <div className="space-y-2">
-                <p>
-                  Дата выдачи&nbsp;&nbsp;&nbsp;&nbsp;<span className="underline">{T170_PROJECT.issueDate}</span>
-                </p>
-                <p>
-                  Срок окончания&nbsp;<span className="underline">{T170_PROJECT.dueDate}</span>
-                </p>
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-y-2.5 gap-x-8 text-[13px] items-end">
+              <div className="grid grid-cols-[115px_1fr] items-end gap-2">
+                <span>Дата выдачи</span>
+                <span className="border-b border-black pl-2 pb-0.5">{T170_PROJECT.issueDate}</span>
               </div>
-              <div className="md:text-right space-y-2">
-                <p>Преподаватель-руководитель</p>
-                <p>
-                  проекта&nbsp;&nbsp;_________________&nbsp;&nbsp;
-                  <span className="underline">{T170_PROJECT.reviewerAssignment}</span>
-                </p>
+              <div className="hidden md:block" />
+              <div>Преподаватель-руководитель</div>
+
+              <div className="grid grid-cols-[115px_1fr] items-end gap-2">
+                <span>Срок окончания</span>
+                <span className="border-b border-black pl-2 pb-0.5">{T170_PROJECT.dueDate}</span>
+              </div>
+              <div className="hidden md:block" />
+              <div className="flex items-end gap-2">
+                <span>проекта</span>
+                <span className="flex-1 border-b border-black pb-0.5 text-right pr-2">
+                  {T170_PROJECT.reviewerAssignment}
+                </span>
               </div>
             </div>
           </section>
@@ -410,18 +432,17 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
             {/* Содержание */}
             <section id="cw-section-toc" className="pb-8 border-b border-slate-300">
               <h2 className="text-center font-bold mb-4">Содержание</h2>
-              <div className="space-y-1 text-sm">
+              <div className="space-y-1.5 text-sm text-left">
                 {TOC_ENTRIES.map((row) => (
                   <div
                     key={row.label}
-                    className={`flex items-baseline justify-between gap-4 ${row.bold ? 'font-bold' : ''}`}
+                    className={row.bold ? 'font-bold pt-1.5' : ''}
                   >
-                    <span>{row.label}</span>
-                    <span className="font-mono tabular-nums shrink-0">{row.page}</span>
+                    {row.label}
                   </div>
                 ))}
               </div>
-              <Form2aStampPreview pageLabel="3" />
+              <Form2aStampPreview pageLabel="" />
             </section>
 
             {/* Введение */}
@@ -438,7 +459,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
 
             {/* Раздел 1 */}
             <section id="cw-section-sec1" className="py-8 border-b border-slate-300 space-y-4">
-              <h2 className="font-bold indent-8">
+              <h2 className="text-center font-bold">
                 1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170
               </h2>
               <p className="indent-8 text-justify">
@@ -547,7 +568,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
 
             {/* Раздел 2 */}
             <section id="cw-section-sec2" className="py-8 border-b border-slate-300 space-y-4">
-              <h2 className="font-bold indent-8">
+              <h2 className="text-center font-bold">
                 2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА
               </h2>
               <p className="indent-8 text-justify">
@@ -558,7 +579,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
 
             {/* Раздел 3 */}
             <section id="cw-section-sec3" className="py-8 border-b border-slate-300 space-y-4">
-              <h2 className="font-bold indent-8">
+              <h2 className="text-center font-bold">
                 3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «{T170_PROJECT.partName.toUpperCase()}»
               </h2>
               <p className="indent-8 text-justify">
@@ -637,7 +658,7 @@ export const CourseworkT170View: React.FC<CourseworkT170ViewProps> = ({
 
             {/* Раздел 4 */}
             <section id="cw-section-sec4" className="py-8 border-b border-slate-300 space-y-3">
-              <h2 className="font-bold indent-8">
+              <h2 className="text-center font-bold">
                 4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ
               </h2>
               <p className="indent-8 text-justify">

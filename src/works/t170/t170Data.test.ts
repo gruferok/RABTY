@@ -27,22 +27,22 @@ import {
 } from './t170Diagrams';
 import { buildSimpleGuideDocx, buildSimpleGuideMarkdown } from './simpleGuideDocx';
 
-test('T-170 project parameters, 1370 numbering, and Anikeev A. metadata match spec', () => {
-  assert.equal(T170_PROJECT.studentShort, 'Аникеев А.');
-  assert.equal(T170_PROJECT.studentDative, 'Аникееву Антону');
+test('T-170 project parameters, 1370 numbering, and Anikeev A.A. metadata match spec', () => {
+  assert.equal(T170_PROJECT.studentFull, 'Аникеев Антон Александрович');
+  assert.equal(T170_PROJECT.studentShort, 'Аникеев А.А.');
+  assert.equal(T170_PROJECT.studentDative, 'Аникееву Антону Александровичу');
   assert.equal(T170_PROJECT.reviewerShort, 'Миняев Г.С.');
   assert.equal(T170_PROJECT.designation, 'КР 23.02.04.1370-26');
   assert.equal(T170_PROJECT.planDesignation, 'КР 23.02.04.1370-26 ПЦ');
   assert.equal(T170_PROJECT.partDesignation, 'КР 23.02.04.1370-26 КЗ');
   assert.equal(T170_PROJECT.year, '2026');
-  assert.equal(T170_PROJECT.issueDate, '14 октября 2026 г.');
-  assert.equal(T170_PROJECT.dueDate, '17 декабря 2026 г.');
+  assert.equal(T170_PROJECT.issueDate, '2026 г.');
+  assert.equal(T170_PROJECT.dueDate, '2026 г.');
 
   const allMetaValues = Object.values(T170_PROJECT).map((v) => String(v));
   for (const val of allMetaValues) {
     assert.ok(!val.includes('1455'), `Legacy 1455 found in ${val}`);
     assert.ok(!val.includes('2025'), `Legacy 2025 found in ${val}`);
-    assert.ok(!val.includes('Аникеев А.А.'), `Legacy initials found in ${val}`);
   }
 
   assert.equal(T170_PROJECT.annualProgram, 500);

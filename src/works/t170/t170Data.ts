@@ -32,8 +32,8 @@ export interface T170ProjectParams {
 
 export const T170_PROJECT: T170ProjectParams = {
   studentFull: 'Аникеев Антон Александрович',
-  studentDative: 'Аникееву Антону',
-  studentShort: 'Аникеев А.',
+  studentDative: 'Аникееву Антону Александровичу',
+  studentShort: 'Аникеев А.А.',
   reviewerShort: 'Миняев Г.С.',
   reviewerAssignment: 'Миняев Г.С.',
   group: 'М-23-2',
@@ -44,7 +44,8 @@ export const T170_PROJECT: T170ProjectParams = {
   specialtyCode: '23.02.04',
   specialtyName:
     'Техническая эксплуатация подъёмно-транспортных, строительных, дорожных машин и оборудования (по отраслям)',
-  discipline: 'Ремонт подъёмно-транспортных, строительных, дорожных машин и оборудования',
+  discipline:
+    'Ремонт подъёмно-транспортных, строительных, дорожных машин в стационарных мастерских и на месте выполнения работ.',
   disciplineSampleStyle:
     'Ремонт подъёмно-транспортных, строительных, дорожных машин в стационарных мастерских и на месте выполнения работ.',
   workType: 'Курсовая работа',
@@ -53,8 +54,8 @@ export const T170_PROJECT: T170ProjectParams = {
   planDesignation: 'КР 23.02.04.1370-26 ПЦ',
   partDesignation: 'КР 23.02.04.1370-26 КЗ',
   year: '2026',
-  issueDate: '14 октября 2026 г.',
-  dueDate: '17 декабря 2026 г.',
+  issueDate: '2026 г.',
+  dueDate: '2026 г.',
   annualProgram: 500,
   unitLabor: 70,
   totalLabor: 35000,

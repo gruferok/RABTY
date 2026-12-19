@@ -199,8 +199,7 @@ function sectionHeading(num: string, title: string, pageBreakBefore = true): Par
   return new Paragraph({
     children: [run(`${num} ${title}`, { bold: true })],
     heading: HeadingLevel.HEADING_1,
-    alignment: AlignmentType.LEFT,
-    indent: { firstLine: INDENT_125 },
+    alignment: AlignmentType.CENTER,
     spacing: {
       line: 360,
       lineRule: LineRuleType.AUTO,
@@ -495,16 +494,121 @@ function buildGroupedEquipmentTable(): Table {
 }
 
 /**
- * Страница 1 — Титульный лист по образцу IMG_20261218_0001.pdf:
+ * Страница 1 — Титульный лист по образцу:
  * - Двойная рамка страницы (без штампа Форма 2а)
- * - ГОУ ТО "НМК", ПОЯСНИТЕЛЬНАЯ ЗАПИСКА, Аникеев А., Миняев Г.С., 2026, пустые подписи
+ * - ГОУ ТО "НМК", ПОЯСНИТЕЛЬНАЯ ЗАПИСКА, полное ФИО Аникеев Антон Александрович,
+ *   пустые строки для рукописного заполнения, выровненные по центру подписи, Оценка/Дата, 2026
  */
 function buildTitlePage(): (Paragraph | Table)[] {
+  const ruledLine = (label: string | null, value: string, width = TITLE_CONTENT_W, spaceAfter = 60) => {
+    const labelW = label ? Math.min(3000, Math.max(1200, Math.round(label.length * 140))) : 0;
+    const valW = width - labelW;
+    return new Table({
+      width: { size: width, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: {
+        top: NO_BORDER,
+        bottom: NO_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: NO_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            ...(label
+              ? [
+                  new TableCell({
+                    width: { size: labelW, type: WidthType.DXA },
+                    borders: NO_CELL_BORDERS,
+                    margins: { top: 40, bottom: 20, left: 0, right: 60 },
+                    children: [
+                      new Paragraph({
+                        children: [run(label, { size: SIZE_BODY })],
+                        alignment: AlignmentType.LEFT,
+                        spacing: { line: 260, before: 0, after: 0 },
+                      }),
+                    ],
+                  }),
+                ]
+              : []),
+            new TableCell({
+              width: { size: valW, type: WidthType.DXA },
+              borders: BOTTOM_ONLY_BORDERS,
+              margins: { top: 40, bottom: 20, left: 20, right: 20 },
+              children: [
+                new Paragraph({
+                  children: [run(value, { size: SIZE_BODY })],
+                  alignment: label ? AlignmentType.LEFT : AlignmentType.CENTER,
+                  spacing: { line: 260, before: 0, after: spaceAfter },
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+  };
+
+  const centeredSigRow = (role: string, name: string, _showCaption = false) =>
+    new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: 1700, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          children: [new Paragraph({ children: [] })],
+        }),
+        new TableCell({
+          width: { size: 1800, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          margins: { top: 140, bottom: 20, left: 0, right: 80 },
+          children: [
+            new Paragraph({
+              children: [run(role, { size: SIZE_SMALL })],
+              alignment: AlignmentType.LEFT,
+              spacing: { line: 240, before: 0, after: 0 },
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: 2200, type: WidthType.DXA },
+          borders: BOTTOM_ONLY_BORDERS,
+          margins: { top: 140, bottom: 20, left: 20, right: 20 },
+          children: [new Paragraph({ children: [], spacing: { line: 240, before: 0, after: 0 } })],
+        }),
+        new TableCell({
+          width: { size: 280, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          children: [new Paragraph({ children: [] })],
+        }),
+        new TableCell({
+          width: { size: 2400, type: WidthType.DXA },
+          borders: BOTTOM_ONLY_BORDERS,
+          margins: { top: 140, bottom: 20, left: 40, right: 40 },
+          children: [
+            new Paragraph({
+              children: [run(`(   ${name}   )`, { size: SIZE_SMALL })],
+              alignment: AlignmentType.CENTER,
+              spacing: { line: 240, before: 0, after: 0 },
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: TITLE_CONTENT_W - 8380, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          children: [new Paragraph({ children: [] })],
+        }),
+      ],
+    });
+
   return [
     new Paragraph({
       children: [run(T170_PROJECT.ministry, { size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 280, before: 120, after: 60 },
+      spacing: { line: 280, before: 80, after: 60 },
     }),
     new Paragraph({
       children: [run(T170_PROJECT.institutionFull, { bold: true, size: SIZE_BODY })],
@@ -512,12 +616,12 @@ function buildTitlePage(): (Paragraph | Table)[] {
       spacing: { line: 280, before: 0, after: 1400 },
     }),
     new Paragraph({
-      children: [run('ПОЯСНИТЕЛЬНАЯ', { bold: true, size: 42 })],
+      children: [run('ПОЯСНИТЕЛЬНАЯ', { bold: true, size: 46 })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 340, before: 200, after: 40 },
+      spacing: { line: 340, before: 160, after: 40 },
     }),
     new Paragraph({
-      children: [run('ЗАПИСКА', { bold: true, size: 42 })],
+      children: [run('ЗАПИСКА', { bold: true, size: 46 })],
       alignment: AlignmentType.CENTER,
       spacing: { line: 340, before: 0, after: 900 },
     }),
@@ -527,7 +631,7 @@ function buildTitlePage(): (Paragraph | Table)[] {
         run(T170_PROJECT.disciplineSampleStyle, { size: SIZE_BODY, underline: true }),
       ],
       alignment: AlignmentType.LEFT,
-      spacing: { line: 360, before: 0, after: 140 },
+      spacing: { line: 420, before: 0, after: 200 },
     }),
     new Paragraph({
       children: [
@@ -535,8 +639,10 @@ function buildTitlePage(): (Paragraph | Table)[] {
         run(`${T170_PROJECT.topic}.`, { size: SIZE_BODY, underline: true }),
       ],
       alignment: AlignmentType.LEFT,
-      spacing: { line: 360, before: 0, after: 180 },
+      spacing: { line: 420, before: 0, after: 20 },
     }),
+    ruledLine(null, '', TITLE_CONTENT_W, 0),
+    ruledLine(null, '', TITLE_CONTENT_W, 0),
     new Paragraph({
       children: [
         run(`студента специальности "${T170_PROJECT.specialtyCode}"       группы ${T170_PROJECT.group}`, {
@@ -544,7 +650,7 @@ function buildTitlePage(): (Paragraph | Table)[] {
         }),
       ],
       alignment: AlignmentType.LEFT,
-      spacing: { line: 360, before: 0, after: 900 },
+      spacing: { line: 320, before: 180, after: 900 },
     }),
     new Table({
       width: { size: TITLE_CONTENT_W, type: WidthType.DXA },
@@ -558,72 +664,36 @@ function buildTitlePage(): (Paragraph | Table)[] {
         insideVertical: NO_BORDER,
       },
       rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 3600, type: WidthType.DXA },
-              borders: NO_CELL_BORDERS,
-              children: [new Paragraph({ children: [] })],
-            }),
-            new TableCell({
-              width: { size: 6322, type: WidthType.DXA },
-              borders: NO_CELL_BORDERS,
-              children: [
-                bodyPara(
-                  [
-                    run('Выполнил        _________________  (   '),
-                    run(T170_PROJECT.studentShort),
-                    run('   )'),
-                  ],
-                  { indent: false, align: AlignmentType.LEFT, line: 340, spaceAfter: 160 },
-                ),
-                bodyPara(
-                  [
-                    run('Консультант     _________________  (   '),
-                    run(T170_PROJECT.reviewerShort),
-                    run('  )'),
-                  ],
-                  { indent: false, align: AlignmentType.LEFT, line: 340, spaceAfter: 160 },
-                ),
-                bodyPara(
-                  [
-                    run('Проверил         _________________  (   '),
-                    run(T170_PROJECT.reviewerShort),
-                    run('  )'),
-                  ],
-                  { indent: false, align: AlignmentType.LEFT, line: 340 },
-                ),
-              ],
-            }),
-          ],
-        }),
+        centeredSigRow('Выполнил', T170_PROJECT.studentShort, false),
+        centeredSigRow('Консультант', T170_PROJECT.reviewerShort, false),
+        centeredSigRow('Проверил', T170_PROJECT.reviewerShort, false),
       ],
     }),
     new Paragraph({
       children: [run(T170_PROJECT.year, { bold: true, size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 280, before: 2200, after: 0 },
+      spacing: { line: 280, before: 1700, after: 0 },
     }),
   ];
 }
 
 /**
- * Страница 2 — Бланк «ЗАДАНИЕ» по образцу IMG_20261218_0002.pdf (без рамки)
+ * Страница 2 — Бланк «ЗАДАНИЕ» (без рамки)
  */
 function buildAssignmentPage(): (Paragraph | Table)[] {
-  const fullUnderlineRow = (text: string) =>
+  const fullUnderlineRow = (text: string, minPad = 14) =>
     new TableRow({
       cantSplit: true,
       children: [
         new TableCell({
           width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
           borders: BOTTOM_ONLY_BORDERS,
-          margins: { top: 20, bottom: 20, left: 40, right: 40 },
+          margins: { top: minPad, bottom: minPad, left: 40, right: 40 },
           children: [
             new Paragraph({
-              children: [run(text, { size: SIZE_SMALL })],
+              children: [run(text || ' ', { size: SIZE_SMALL })],
               alignment: AlignmentType.LEFT,
-              spacing: { line: 250, before: 0, after: 0 },
+              spacing: { line: 235, before: 0, after: 0 },
             }),
           ],
         }),
@@ -634,12 +704,12 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
     new Paragraph({
       children: [run(T170_PROJECT.institutionTitleCase, { bold: true, size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 280, before: 0, after: 80 },
+      spacing: { line: 260, before: 0, after: 60 },
     }),
     new Paragraph({
       children: [run('ЗАДАНИЕ', { bold: true, size: SIZE_BODY })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 280, before: 0, after: 140 },
+      spacing: { line: 260, before: 0, after: 100 },
     }),
     new Paragraph({
       children: [
@@ -647,7 +717,7 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
         run(T170_PROJECT.discipline, { size: SIZE_SMALL, underline: true }),
       ],
       alignment: AlignmentType.LEFT,
-      spacing: { line: 280, before: 0, after: 100 },
+      spacing: { line: 260, before: 0, after: 80 },
     }),
     new Paragraph({
       children: [
@@ -657,31 +727,39 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
         run(`_______${T170_PROJECT.group}_______`, { size: SIZE_SMALL, underline: true }),
         run(' группы', { size: SIZE_SMALL }),
       ],
-      alignment: AlignmentType.LEFT,
-      spacing: { line: 280, before: 0, after: 60 },
+      alignment: AlignmentType.CENTER,
+      spacing: { line: 260, before: 0, after: 40 },
     }),
     new Paragraph({
       children: [run(T170_PROJECT.studentDative, { size: SIZE_BODY, underline: true })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 260, before: 0, after: 0 },
+      spacing: { line: 240, before: 0, after: 0 },
     }),
     new Paragraph({
       children: [run('(фамилия, имя, отчество)', { size: 18 })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 220, before: 0, after: 100 },
+      spacing: { line: 200, before: 0, after: 80 },
     }),
-    new Paragraph({
-      children: [
-        run('Тема проекта ', { size: SIZE_SMALL }),
-        run(T170_PROJECT.topic, { size: SIZE_SMALL, underline: true }),
+    new Table({
+      width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: {
+        top: NO_BORDER,
+        bottom: THIN_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: THIN_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows: [
+        fullUnderlineRow(`Тема проекта:  ${T170_PROJECT.topic}`),
+        fullUnderlineRow(' ', 90),
       ],
-      alignment: AlignmentType.LEFT,
-      spacing: { line: 280, before: 0, after: 120 },
     }),
     new Paragraph({
       children: [run('Данные по проекту', { bold: true, size: SIZE_SMALL })],
       alignment: AlignmentType.CENTER,
-      spacing: { line: 260, before: 0, after: 60 },
+      spacing: { line: 240, before: 100, after: 40 },
     }),
     new Table({
       width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
@@ -709,12 +787,15 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
           'Расчёт общей площади участка. Техника безопасности, противопожарные мероприятия и охрана окружающей среды.',
         ),
         fullUnderlineRow('2. Технологическая часть. Разработка технологического процесса ремонта детали.'),
+        fullUnderlineRow(' ', 110),
+        fullUnderlineRow(' ', 110),
+        fullUnderlineRow(' ', 110),
       ],
     }),
     new Paragraph({
       children: [run('1. Графическая часть проекта', { bold: true, size: SIZE_SMALL })],
       alignment: AlignmentType.LEFT,
-      spacing: { line: 280, before: 140, after: 60 },
+      spacing: { line: 250, before: 100, after: 40 },
     }),
     new Table({
       width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
@@ -732,8 +813,11 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
         fullUnderlineRow(
           `2. Лист № 2  А1 – Ремонтный чертёж детали. Разработка маршрута восстановления – ${T170_PROJECT.partName.toLowerCase()} ${T170_PROJECT.partNumber}.`,
         ),
+        fullUnderlineRow(' ', 110),
+        fullUnderlineRow(' ', 110),
       ],
     }),
+    new Paragraph({ children: [], spacing: { before: 220, after: 0 } }),
     new Table({
       width: { size: ASSIGN_CONTENT_W, type: WidthType.DXA },
       layout: TableLayoutType.FIXED,
@@ -750,43 +834,92 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
           cantSplit: true,
           children: [
             new TableCell({
-              width: { size: 4300, type: WidthType.DXA },
+              width: { size: 2000, type: WidthType.DXA },
               borders: NO_CELL_BORDERS,
-              margins: { top: 260, bottom: 0, left: 0, right: 80 },
+              margins: { top: 40, bottom: 20, left: 0, right: 60 },
               children: [
                 new Paragraph({
-                  children: [
-                    run('Дата выдачи     ', { size: SIZE_SMALL }),
-                    run(T170_PROJECT.issueDate, { size: SIZE_SMALL, underline: true }),
-                  ],
-                  spacing: { line: 280, before: 0, after: 80 },
-                }),
-                new Paragraph({
-                  children: [
-                    run('Срок окончания  ', { size: SIZE_SMALL }),
-                    run(T170_PROJECT.dueDate, { size: SIZE_SMALL, underline: true }),
-                  ],
-                  spacing: { line: 280, before: 0, after: 0 },
+                  children: [run('Дата выдачи', { size: SIZE_SMALL })],
+                  alignment: AlignmentType.LEFT,
+                  spacing: { line: 260, before: 0, after: 0 },
                 }),
               ],
             }),
             new TableCell({
-              width: { size: ASSIGN_CONTENT_W - 4300, type: WidthType.DXA },
+              width: { size: 2700, type: WidthType.DXA },
+              borders: BOTTOM_ONLY_BORDERS,
+              margins: { top: 40, bottom: 20, left: 80, right: 40 },
+              children: [
+                new Paragraph({
+                  children: [run(T170_PROJECT.issueDate, { size: SIZE_SMALL })],
+                  alignment: AlignmentType.LEFT,
+                  spacing: { line: 260, before: 0, after: 0 },
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 1100, type: WidthType.DXA },
               borders: NO_CELL_BORDERS,
-              margins: { top: 260, bottom: 0, left: 80, right: 0 },
+              children: [new Paragraph({ children: [] })],
+            }),
+            new TableCell({
+              width: { size: ASSIGN_CONTENT_W - 5800, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
+              margins: { top: 40, bottom: 20, left: 0, right: 0 },
               children: [
                 new Paragraph({
                   children: [run('Преподаватель-руководитель', { size: SIZE_SMALL })],
-                  alignment: AlignmentType.RIGHT,
-                  spacing: { line: 280, before: 0, after: 80 },
+                  alignment: AlignmentType.LEFT,
+                  spacing: { line: 260, before: 0, after: 0 },
                 }),
+              ],
+            }),
+          ],
+        }),
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({
+              width: { size: 2000, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
+              margins: { top: 80, bottom: 20, left: 0, right: 60 },
+              children: [
+                new Paragraph({
+                  children: [run('Срок окончания', { size: SIZE_SMALL })],
+                  alignment: AlignmentType.LEFT,
+                  spacing: { line: 260, before: 0, after: 0 },
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 2700, type: WidthType.DXA },
+              borders: BOTTOM_ONLY_BORDERS,
+              margins: { top: 80, bottom: 20, left: 80, right: 40 },
+              children: [
+                new Paragraph({
+                  children: [run(T170_PROJECT.dueDate, { size: SIZE_SMALL })],
+                  alignment: AlignmentType.LEFT,
+                  spacing: { line: 260, before: 0, after: 0 },
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 1100, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
+              children: [new Paragraph({ children: [] })],
+            }),
+            new TableCell({
+              width: { size: ASSIGN_CONTENT_W - 5800, type: WidthType.DXA },
+              borders: BOTTOM_ONLY_BORDERS,
+              margins: { top: 80, bottom: 20, left: 0, right: 40 },
+              children: [
                 new Paragraph({
                   children: [
-                    run('проекта  _________________  ', { size: SIZE_SMALL }),
-                    run(T170_PROJECT.reviewerAssignment, { size: SIZE_SMALL, underline: true }),
+                    run('проекта\t\t', { size: SIZE_SMALL }),
+                    run(T170_PROJECT.reviewerAssignment, { size: SIZE_SMALL }),
                   ],
-                  alignment: AlignmentType.RIGHT,
-                  spacing: { line: 280, before: 0, after: 0 },
+                  alignment: AlignmentType.LEFT,
+                  spacing: { line: 260, before: 0, after: 0 },
                 }),
               ],
             }),
@@ -798,81 +931,47 @@ function buildAssignmentPage(): (Paragraph | Table)[] {
 }
 
 /**
- * Страница 3 — Содержание (точные номера страниц синхронизированы с явными разрывами секции 3)
+ * Страница 3 — Содержание (без номеров страниц, все названия глав по центру)
  */
 function buildTocPage(): (Paragraph | Table)[] {
-  const entries: Array<{ label: string; page: string; bold?: boolean }> = [
-    { label: 'ВВЕДЕНИЕ', page: '4', bold: true },
-    { label: '1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', page: '5', bold: true },
-    { label: '1.1 Характеристика объекта ремонта и анализ конструкции узлов трансмиссии', page: '5' },
-    { label: '1.2 Расчёт годовой трудоёмкости и распределение работ по видам', page: '6' },
-    { label: '1.3 Режим работы участка и расчёт фондов времени', page: '7' },
-    { label: '1.4 Расчёт численности работающих на участке', page: '8' },
-    { label: '1.5 Расчёт и подбор основного технологического оборудования', page: '9' },
-    { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', page: '11', bold: true },
-    { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии', page: '11' },
-    { label: '2.2 Расчёт площади участка и обоснование строительных параметров', page: '12' },
-    { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', page: '13', bold: true },
-    { label: '3.1 Назначение, условия работы и характеристика детали', page: '13' },
-    { label: '3.2 Анализ основных дефектов и выбор способов восстановления', page: '15' },
-    { label: '3.3 Маршрутный технологический процесс восстановления', page: '16' },
-    { label: '3.4 Расчёт режимов наплавки, резания и норм времени', page: '17' },
-    { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', page: '19', bold: true },
-    { label: '4.1 Требования безопасности при выполнении ремонтных работ', page: '19' },
-    { label: '4.2 Расчёт искусственного освещения и вентиляции участка', page: '20' },
-    { label: '4.3 Пожарная безопасность и охрана окружающей среды', page: '21' },
-    { label: 'ЗАКЛЮЧЕНИЕ', page: '22', bold: true },
-    { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', page: '23', bold: true },
+  const entries: Array<{ label: string; bold?: boolean }> = [
+    { label: 'ВВЕДЕНИЕ', bold: true },
+    { label: '1 ТЕХНОЛОГИЧЕСКИЙ РАСЧЁТ УЧАСТКА ПО РЕМОНТУ УЗЛОВ ТРАНСМИССИИ ТРАКТОРА Т-170', bold: true },
+    { label: '1.1 Характеристика объекта ремонта и анализ конструкции узлов трансмиссии' },
+    { label: '1.2 Расчёт годовой трудоёмкости и распределение работ по видам' },
+    { label: '1.3 Режим работы участка и расчёт фондов времени' },
+    { label: '1.4 Расчёт численности работающих на участке' },
+    { label: '1.5 Расчёт и подбор основного технологического оборудования' },
+    { label: '2 ОРГАНИЗАЦИЯ ПРОИЗВОДСТВА И ПЛАНИРОВКА УЧАСТКА', bold: true },
+    { label: '2.1 Схема технологического процесса ремонта узлов трансмиссии' },
+    { label: '2.2 Расчёт площади участка и обоснование строительных параметров' },
+    { label: '3 ТЕХНОЛОГИЧЕСКИЙ ПРОЦЕСС ВОССТАНОВЛЕНИЯ ДЕТАЛИ «ОПОРНЫЙ КАТОК ГУСЕНИЧНОГО ДВИЖИТЕЛЯ»', bold: true },
+    { label: '3.1 Назначение, условия работы и характеристика детали' },
+    { label: '3.2 Анализ основных дефектов и выбор способов восстановления' },
+    { label: '3.3 Маршрутный технологический процесс восстановления' },
+    { label: '3.4 Расчёт режимов наплавки, резания и норм времени' },
+    { label: '4 ОХРАНА ТРУДА, ПРОМЫШЛЕННАЯ И ЭКОЛОГИЧЕСКАЯ БЕЗОПАСНОСТЬ', bold: true },
+    { label: '4.1 Требования безопасности при выполнении ремонтных работ' },
+    { label: '4.2 Расчёт искусственного освещения и вентиляции участка' },
+    { label: '4.3 Пожарная безопасность и охрана окружающей среды' },
+    { label: 'ЗАКЛЮЧЕНИЕ', bold: true },
+    { label: 'СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ', bold: true },
   ];
 
-  const rows = entries.map(
+  const paragraphs = entries.map(
     (item) =>
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: CONTENT_W - 850, type: WidthType.DXA },
-            borders: NO_CELL_BORDERS,
-            children: [
-              new Paragraph({
-                children: [run(item.label, { bold: item.bold, size: SIZE_SMALL })],
-                alignment: AlignmentType.LEFT,
-                spacing: { line: 280, before: 35, after: 35 },
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 850, type: WidthType.DXA },
-            borders: NO_CELL_BORDERS,
-            verticalAlign: VerticalAlign.BOTTOM,
-            children: [
-              new Paragraph({
-                children: [run(item.page, { bold: item.bold, size: SIZE_SMALL })],
-                alignment: AlignmentType.RIGHT,
-                spacing: { line: 280, before: 35, after: 35 },
-              }),
-            ],
-          }),
-        ],
+      new Paragraph({
+        children: [run(item.label, { bold: item.bold, size: item.bold ? 23 : SIZE_SMALL })],
+        alignment: AlignmentType.LEFT,
+        spacing: {
+          line: 290,
+          before: item.bold ? 110 : 35,
+          after: item.bold ? 45 : 35,
+        },
       }),
   );
 
-  return [
-    structuralHeading('Содержание', false, false),
-    new Table({
-      width: { size: CONTENT_W, type: WidthType.DXA },
-      layout: TableLayoutType.FIXED,
-      borders: {
-        top: NO_BORDER,
-        bottom: NO_BORDER,
-        left: NO_BORDER,
-        right: NO_BORDER,
-        insideHorizontal: NO_BORDER,
-        insideVertical: NO_BORDER,
-      },
-      rows,
-    }),
-  ];
+  return [structuralHeading('Содержание', false, false), ...paragraphs];
 }
 
 /**
@@ -890,7 +989,7 @@ export function buildGostOuterFrameSvg(): string {
  * Ширина 10518 twips, сдвиг -298 twips от FRAMED_LEFT (1134) -> 836..11354 twips,
  * внешние вертикальные границы совпадают по центру с pageBorderLeft/Right до 0,01 мм.
  */
-function buildForm2aFooter(): Footer {
+function buildForm2aFooter(hidePageNum = false): Footer {
   const colWidths = [410, 560, 1480, 960, 590, 5838, 680]; // сумма = 10518 twips
   const rowHeight = { value: 284, rule: HeightRule.EXACT }; // 5 мм * 3 = 15 мм
   const pad0 = { top: 10, bottom: 10, left: 16, right: 16 };
@@ -1007,15 +1106,17 @@ function buildForm2aFooter(): Footer {
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 spacing: { before: 0, after: 0, line: 220 },
-                children: [
-                  new TextRun({
-                    children: [PageNumber.CURRENT],
-                    font: FONT_NAME,
-                    size: 22,
-                    italics: true,
-                    color: '000000',
-                  }),
-                ],
+                children: hidePageNum
+                  ? []
+                  : [
+                      new TextRun({
+                        children: [PageNumber.CURRENT],
+                        font: FONT_NAME,
+                        size: 22,
+                        italics: true,
+                        color: '000000',
+                      }),
+                    ],
               }),
             ],
           }),
@@ -1110,11 +1211,8 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
   const totalRouteTk = ROLLER_ROUTE.reduce((s, r) => s + r.tPieceCalcMin, 0);
 
   const mainContent: (Paragraph | Table)[] = [
-    // Страница 3 — Содержание
-    ...buildTocPage(),
-
     // Страница 4 — ВВЕДЕНИЕ
-    structuralHeading('ВВЕДЕНИЕ', true),
+    structuralHeading('ВВЕДЕНИЕ', false),
     bodyPara(
       'Эффективная эксплуатация тяжёлых промышленных и сельскохозяйственных гусеничных тракторов класса тяги 10 тонн, к которым относится трактор Т-170 производства Челябинского тракторного завода, невозможна без своевременного технического обслуживания и качественного ремонта их агрегатов. Трансмиссия трактора Т-170 работает в условиях высоких динамических и ударных нагрузок, запылённости и перепадов температур, что приводит к интенсивному изнашиванию фрикционных пар, зубчатых зацеплений, подшипниковых узлов и корпусных деталей.',
     ),
@@ -1793,7 +1891,57 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
         },
         children: buildAssignmentPage(),
       },
-      // Секция 3: Страницы 3..23 — Содержание и Основная часть в рамке ГОСТ 2.104-2006 Форма 2а
+      // Секция 3: Страница 3 — Содержание в рамке Форма 2а (без номера листа в штампе)
+      {
+        properties: {
+          page: {
+            size: { width: PAGE_W, height: PAGE_H },
+            margin: {
+              top: FRAMED_TOP,
+              bottom: FRAMED_BOTTOM,
+              left: FRAMED_LEFT,
+              right: FRAMED_RIGHT,
+              header: 0,
+              footer: FRAMED_FOOTER,
+            },
+            borders: {
+              pageBorders: {
+                display: PageBorderDisplay.ALL_PAGES,
+                offsetFrom: PageBorderOffsetFrom.TEXT,
+              },
+              pageBorderTop: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 28,
+                color: '000000',
+              },
+              pageBorderLeft: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 14,
+                color: '000000',
+              },
+              pageBorderRight: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 14,
+                color: '000000',
+              },
+              pageBorderBottom: {
+                style: BorderStyle.SINGLE,
+                size: 14,
+                space: 7,
+                color: '000000',
+              },
+            },
+          },
+        },
+        footers: {
+          default: buildForm2aFooter(true),
+        },
+        children: buildTocPage(),
+      },
+      // Секция 4: Страницы 4..23 — Основная часть в рамке ГОСТ 2.104-2006 Форма 2а
       {
         properties: {
           page: {
@@ -1837,12 +1985,12 @@ export function buildT170Document(diagrams?: DiagramImagesInput): Document {
               },
             },
             pageNumbers: {
-              start: 3,
+              start: 4,
             },
           },
         },
         footers: {
-          default: buildForm2aFooter(),
+          default: buildForm2aFooter(false),
         },
         children: mainContent,
       },
